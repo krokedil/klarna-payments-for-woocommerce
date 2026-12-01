@@ -3,6 +3,7 @@
 namespace Krokedil\Klarna\ExpressCheckout\Api\Notifications;
 
 use Krokedil\Klarna\ExpressCheckout\Logger;
+use Krokedil\Klarna\ExpressCheckout\OneStepCheckout;
 use Krokedil\Klarna\PluginFeatures;
 
 defined( 'ABSPATH' ) || exit;
@@ -55,6 +56,10 @@ class PaymentStateCompleted extends Handler {
 
 		$order = $this->get_wc_order_by_payment_request_id( $payment_request_id );
 
+		// Stop the cart from rebuilding the order, then read it back so the amount check sees what is stored.
+		OneStepCheckout::lock_order( $order );
+		$order = wc_get_order( $order->get_id() );
+
 		$order->add_order_note(
 			sprintf(
 				/* translators: [merchant-facing]. %s: Klarna payment request ID. */
@@ -66,6 +71,10 @@ class PaymentStateCompleted extends Handler {
 		$this->set_address( $order, $payload );
 		// The interoperability data is built from the stored order, so the address has to be saved first.
 		$order->save();
+
+		if ( ! $this->verify_amount( $order, $payload ) ) {
+			return null;
+		}
 
 		$redirect_url           = $order->get_checkout_order_received_url();
 		$interoperability_data  = $this->get_interoperability_data( $order );
@@ -112,6 +121,64 @@ class PaymentStateCompleted extends Handler {
 		);
 
 		return null;
+	}
+
+	/**
+	 * Check that the order still totals what Klarna authorized, and hold the order if it does not.
+	 *
+	 * @param \WC_Order $order   The WooCommerce order.
+	 * @param array     $payload The payload from the notification.
+	 *
+	 * @return bool Whether the payment may be completed.
+	 */
+	protected function verify_amount( $order, $payload ) {
+		$authorized_amount   = isset( $payload['amount'] ) && is_numeric( $payload['amount'] ) ? intval( $payload['amount'] ) : null;
+		$authorized_currency = isset( $payload['currency'] ) && is_string( $payload['currency'] ) ? $payload['currency'] : '';
+		$order_amount        = OneStepCheckout::format_price( $order->get_total() );
+		$order_currency      = $order->get_currency();
+
+		// Without an amount from Klarna, nothing proves what the customer approved, so the order is held.
+		$matches = null !== $authorized_amount && $authorized_amount === $order_amount && strtoupper( $authorized_currency ) === strtoupper( $order_currency );
+
+		/**
+		 * Filters whether the order total matches the amount Klarna authorized for a completed Klarna Express Checkout payment.
+		 *
+		 * @param bool      $matches Whether the order total and currency match the authorized amount and currency.
+		 * @param \WC_Order $order   The WooCommerce order object.
+		 * @param array     $payload The payload data from Klarna.
+		 */
+		if ( apply_filters( 'kec_order_amount_matches', $matches, $order, $payload ) ) {
+			return true;
+		}
+
+		Logger::warning(
+			'Order total does not match the amount Klarna authorized, the order is held',
+			array(
+				'order_amount'        => $order_amount,
+				'order_currency'      => $order_currency,
+				'authorized_amount'   => $authorized_amount,
+				'authorized_currency' => $authorized_currency,
+			),
+			$order
+		);
+
+		$authorized_label = null === $authorized_amount ? __( 'unknown', 'klarna-payments-for-woocommerce' ) : wc_price( $authorized_amount / 100, array( 'currency' => $authorized_currency ) );
+
+		$order->update_status(
+			'on-hold',
+			sprintf(
+				/* translators: [merchant-facing]. %1$s: Order total. %2$s: Amount authorized by Klarna. */
+				__( 'Klarna Express Checkout: the order total (%1$s) does not match the amount Klarna authorized (%2$s). The payment was not completed. Verify the order contents with the customer before processing it.', 'klarna-payments-for-woocommerce' ),
+				wc_price( $order->get_total(), array( 'currency' => $order_currency ) ),
+				$authorized_label
+			)
+		);
+
+		// Let the waiting customer leave the wait for the order received page.
+		$order->update_meta_data( '_kec_redirect_url', $order->get_checkout_order_received_url() );
+		$order->save();
+
+		return false;
 	}
 
 	/**

@@ -19,6 +19,13 @@ class OneStepCheckout {
 	private const WAIT_SCRIPT_HANDLE = 'kec-one-step-wait';
 
 	/**
+	 * The order meta that marks an order as handed to Klarna for payment confirmation.
+	 *
+	 * @var string
+	 */
+	public const LOCK_META = '_kec_payment_locked';
+
+	/**
 	 * The order the current request is waiting for a payment confirmation for.
 	 *
 	 * @var \WC_Order|false
@@ -87,6 +94,9 @@ class OneStepCheckout {
 			WC()->session->__unset( 'kec_one_step_order_id' );
 		}
 
+		// The customer has approved the payment, so the order contents must not change until Klarna confirms it.
+		self::lock_order( $order );
+
 		$redirect_url = $order->get_meta( '_kec_redirect_url' );
 
 		if ( $is_poll ) {
@@ -103,6 +113,35 @@ class OneStepCheckout {
 		}
 
 		self::wait_for_confirmation( $order, $kec_unique_id );
+	}
+
+	/**
+	 * Lock the order, so that its contents are not rebuilt from a cart while Klarna confirms the payment.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return void
+	 */
+	public static function lock_order( $order ) {
+		if ( self::is_order_locked( $order ) ) {
+			return;
+		}
+
+		$order->update_meta_data( self::LOCK_META, gmdate( 'c' ) );
+		$order->save();
+
+		Logger::log( 'One-step order locked while the payment is confirmed', array(), $order );
+	}
+
+	/**
+	 * Check whether the order has been locked for payment confirmation.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return bool
+	 */
+	public static function is_order_locked( $order ) {
+		return ! empty( $order->get_meta( self::LOCK_META ) );
 	}
 
 	/**
@@ -550,8 +589,9 @@ class OneStepCheckout {
 				'totalTaxAmount'    => self::format_price( WC()->cart->get_shipping_tax() ),
 			);
 
-			$order = self::get_wc_order();
-			if ( $order && ! is_wp_error( $order ) ) {
+			// Only the order this checkout is building is updated, never a locked one or a new, empty one.
+			$order = self::get_reusable_session_order();
+			if ( $order ) {
 				$order->remove_order_items( 'shipping' );
 				self::set_order_item_shipping( $order );
 				$order->calculate_totals();
@@ -665,7 +705,7 @@ class OneStepCheckout {
 	 *
 	 * @return int The price in minor units.
 	 */
-	private static function format_price( $price ) {
+	public static function format_price( $price ) {
 		$price = floatval( $price );
 		return intval( number_format( $price * 100, 0, '.', '' ) );
 	}
@@ -695,11 +735,9 @@ class OneStepCheckout {
 	 * @return \WC_Order|false
 	 */
 	private static function get_wc_order() {
-		$order_id = WC()->session->get( 'kec_one_step_order_id' );
-		$order    = wc_get_order( $order_id );
+		$order = self::get_reusable_session_order();
 
-		// Only reuse an order that is still awaiting payment.
-		if ( $order && $order->get_user_id() === get_current_user_id() && $order->needs_payment() && ! $order->get_date_paid() ) {
+		if ( $order ) {
 			return $order;
 		}
 
@@ -716,6 +754,23 @@ class OneStepCheckout {
 		}
 
 		return $order;
+	}
+
+	/**
+	 * Get the order in the session if this checkout may still change it.
+	 *
+	 * @return \WC_Order|false The order, or false if there is none or it may not be changed.
+	 */
+	private static function get_reusable_session_order() {
+		$order_id = WC()->session->get( 'kec_one_step_order_id' );
+		$order    = empty( $order_id ) ? false : wc_get_order( $order_id );
+
+		// Only reuse an order that is still awaiting payment and has not been handed to Klarna for confirmation.
+		if ( $order && $order->get_user_id() === get_current_user_id() && $order->needs_payment() && ! $order->get_date_paid() && ! self::is_order_locked( $order ) ) {
+			return $order;
+		}
+
+		return false;
 	}
 
 	/**
