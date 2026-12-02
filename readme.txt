@@ -74,12 +74,12 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 * Tweak         - Order management errors are now logged when Klarna cannot be reached, and the order note includes the reason.
 * Tweak         - Resolved findings from the WooCommerce.com code tests.
 * Tweak         - The notice about the separate Klarna Order Management plugin is now also shown to merchants who use Kustom Checkout.
-* Tweak         - The capture order note now shows the amount actually captured, adds the order total when the two differ, and says whether the Klarna order isfully captured.
+* Tweak         - The capture order note now shows the amount actually captured, adds the order total when the two differ, and says whether the Klarna order is fully captured.
 * Fix           - The feature availability check now works with older Klarna API credentials that are not prefixed klarna_, so merchants no longer need to generate new credentials to avoid an "Invalid credentials" error when saving the settings.
 * Fix           - Klarna Express Checkout (one step) now sends the product ID as the line item reference when a product has no SKU, the same as the regular Klarna checkout, instead of sending an empty reference.
 * Fix           - Klarna Express Checkout one-step orders now follow Klarna's fraud assessment in the same way as the regular checkout.
 * Fix           - The Klarna On-Site Messaging shortcode now works wherever it is rendered, so placements added through page builders, headers, footers or theme templates show up instead of staying empty.
-* Fix           - Klarna Express Checkout (two step) now shows an error notice on the cart and product page when the payment can't be started, instead of doingnothing.
+* Fix           - Klarna Express Checkout (two step) now shows an error notice on the cart and product page when the payment can't be started, instead of doing nothing.
 * Fix           - The Klarna order management box no longer offers Capture or Cancel for an order that has order management turned off or has not been paid, and hides the actions dropdown when there is nothing to choose.
 
 = 2026-11-17    - version 4.14.0 =
