@@ -277,12 +277,6 @@ parameters:
 			path: src/OnsiteMessaging/KlarnaOnsiteMessaging.php
 
 		-
-			message: '#^Variable \$has_shortcode might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: src/OnsiteMessaging/KlarnaOnsiteMessaging.php
-
-		-
 			message: '#^Access to an undefined property WC_Cart\:\:\$total\.$#'
 			identifier: property.notFound
 			count: 1
@@ -341,12 +335,6 @@ parameters:
 			identifier: staticMethod.void
 			count: 1
 			path: src/OnsiteMessaging/Widget.php
-
-		-
-			message: '#^Binary operation "\." between non\-falsy\-string and array\|object results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: src/OrderManagement.php
 
 		-
 			message: '#^Method Krokedil\\Klarna\\OrderManagement\:\:capture_klarna_order\(\) should return bool\|WP_Error\|null but empty return statement found\.$#'
@@ -477,12 +465,6 @@ parameters:
 		-
 			message: '#^Method Krokedil\\Klarna\\OrderManagement\\Request\\Request\:\:get_request_headers\(\) should return array but returns WP_Error\.$#'
 			identifier: return.type
-			count: 1
-			path: src/OrderManagement/Request/Request.php
-
-		-
-			message: '#^Parameter \#6 \$code of static method KP_Logger\:\:format_log\(\) expects string, int given\.$#'
-			identifier: argument.type
 			count: 1
 			path: src/OrderManagement/Request/Request.php
 

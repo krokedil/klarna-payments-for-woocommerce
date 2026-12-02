@@ -72,34 +72,9 @@ class OrderManagement {
 	 */
 	public function init() {
 
-		// If the Klarna Order Management plugin is active, do nothing.
+		// If the standalone Klarna Order Management plugin is active, let it handle order management and ask the merchant to deactivate it.
 		if ( class_exists( 'WC_Klarna_Order_Management' ) ) {
-
-			// KCO does not have order management included yet, so we don't want to encourage the disabling of the KOM plugin if KCO is active.
-			if ( ! class_exists( 'KCO' ) ) {
-				add_action(
-					'admin_notices',
-					function () {
-						?>
-						<div class="notice notice-error">
-
-								<?php /* translators: [merchant-facing]. */ ?>
-								<p><strong><?php esc_html_e( 'Klarna Order Management is now included in Klarna for WooCommerce.', 'klarna-payments-for-woocommerce' ); ?></strong></p>
-								<?php /* translators: [merchant-facing]. */ ?>
-								<p><?php esc_html_e( 'Starting with version 4.3.0, you no longer need the separate Klarna Order Management plugin – unless you are also using the Kustom Checkout plugin (formerly Klarna Checkout).', 'klarna-payments-for-woocommerce' ); ?></p>
-
-								<p>
-									<a href="https://docs.krokedil.com/klarna-for-woocommerce/get-started/order-management/#important-please-read" target="_blank">
-										<?php /* translators: [merchant-facing]. */ ?>
-										<?php esc_html_e( 'Read more about this change here.', 'klarna-payments-for-woocommerce' ); ?>
-									</a>
-								</p>
-
-						</div>
-						<?php
-					}
-				);
-			}
+			add_action( 'admin_notices', array( $this, 'kom_plugin_active_notice' ) );
 			return;
 		}
 
@@ -143,6 +118,38 @@ class OrderManagement {
 		);
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin' ) );
+	}
+
+	/**
+	 * Tell the merchant to deactivate the standalone Klarna Order Management plugin.
+	 *
+	 * Order management is built into Klarna for WooCommerce since 4.3.0 and into Kustom Checkout since 2.19.0.
+	 * If an older Kustom Checkout version is active, it still relies on the standalone plugin, so the merchant
+	 * is asked to update Kustom Checkout before deactivating it.
+	 *
+	 * @return void
+	 */
+	public function kom_plugin_active_notice() {
+		$kco_needs_update = defined( 'KCO_WC_VERSION' ) && version_compare( KCO_WC_VERSION, '2.19.0', '<' );
+		?>
+		<div class="notice notice-error">
+			<?php /* translators: [merchant-facing]. */ ?>
+			<p><strong><?php esc_html_e( 'The Klarna Order Management plugin is no longer needed and will be retired.', 'klarna-payments-for-woocommerce' ); ?></strong></p>
+			<?php if ( $kco_needs_update ) : ?>
+				<?php /* translators: [merchant-facing]. */ ?>
+				<p><?php esc_html_e( 'Order management is built into Klarna for WooCommerce (version 4.3.0 and later) and Kustom Checkout (version 2.19.0 and later). Your version of Kustom Checkout still relies on the separate plugin. Update Kustom Checkout, then deactivate the Klarna Order Management plugin.', 'klarna-payments-for-woocommerce' ); ?></p>
+			<?php else : ?>
+				<?php /* translators: [merchant-facing]. */ ?>
+				<p><?php esc_html_e( 'Order management is built into Klarna for WooCommerce (version 4.3.0 and later) and Kustom Checkout (version 2.19.0 and later). Please deactivate the Klarna Order Management plugin. It will no longer be maintained.', 'klarna-payments-for-woocommerce' ); ?></p>
+			<?php endif; ?>
+			<p>
+				<a href="https://docs.krokedil.com/klarna-for-woocommerce/setup-and-configuration/order-management/#important--please-read" target="_blank">
+					<?php /* translators: [merchant-facing]. */ ?>
+					<?php esc_html_e( 'Read more about this change here.', 'klarna-payments-for-woocommerce' ); ?>
+				</a>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -257,7 +264,13 @@ class OrderManagement {
 			$klarna_order = $this->retrieve_klarna_order( $order_id );
 
 			if ( is_wp_error( $klarna_order ) ) {
-				$order->add_order_note( 'Klarna order could not be cancelled due to an error.' );
+				$order->add_order_note(
+					sprintf(
+						/* translators: [merchant-facing]. %s: Error message. */
+						__( 'Klarna order could not be cancelled due to an error: %s', 'klarna-payments-for-woocommerce' ),
+						$klarna_order->get_error_message()
+					)
+				);
 				$order->save();
 
 				return new \WP_Error( 'object_error', 'Klarna order object is of type \WP_Error.', $klarna_order );
@@ -365,7 +378,13 @@ class OrderManagement {
 			// Retrieve Klarna order first.
 			$klarna_order = $this->retrieve_klarna_order( $order_id );
 			if ( is_wp_error( $klarna_order ) ) {
-				$order->add_order_note( 'Klarna order could not be updated due to an error.' );
+				$order->add_order_note(
+					sprintf(
+						/* translators: [merchant-facing]. %s: Error message. */
+						__( 'Klarna order could not be updated due to an error: %s', 'klarna-payments-for-woocommerce' ),
+						$klarna_order->get_error_message()
+					)
+				);
 				$order->save();
 
 				return new \WP_Error( 'object_error', 'Klarna order object is of type \WP_Error.', $klarna_order );
@@ -470,7 +489,14 @@ class OrderManagement {
 			$klarna_order = $this->retrieve_klarna_order( $order_id );
 
 			if ( is_wp_error( $klarna_order ) ) {
-				$order->update_status( 'on-hold', 'Klarna order could not be captured due to an error.' );
+				$order->update_status(
+					'on-hold',
+					sprintf(
+						/* translators: [merchant-facing]. %s: Error message. */
+						__( 'Klarna order could not be captured due to an error: %s', 'klarna-payments-for-woocommerce' ),
+						$klarna_order->get_error_message()
+					)
+				);
 				return new \WP_Error( 'object_error', 'Klarna order object is of type \WP_Error.', $klarna_order );
 			}
 			// Check if order is pending review.
@@ -510,9 +536,17 @@ class OrderManagement {
 				$response = $this->report()->request( $request->request() );
 
 				if ( ! is_wp_error( $response ) ) {
-					$order->add_order_note( 'Klarna order captured. Capture amount: ' . $order->get_formatted_order_total( '', false ) . '. Capture ID: ' . $response );
-					$order->update_meta_data( '_wc_klarna_capture_id', $response );
+					/**
+					 * A capture answers with the ID from its capture-id header.
+					 *
+					 * @var string $capture_id
+					 */
+					$capture_id = $response;
+
+					// Record the capture before the note's status lookup, which can be slow.
+					$order->update_meta_data( '_wc_klarna_capture_id', $capture_id );
 					$order->save();
+					$order->add_order_note( $this->get_capture_note( $order, $request->get_captured_amount(), $capture_id ) );
 					return true;
 				}
 
@@ -555,6 +589,62 @@ class OrderManagement {
 			$order->add_order_note( __( 'Klarna capture request was not sent because order management is disabled for capture.', 'klarna-payments-for-woocommerce' ) );
 			$order->save();
 		}
+	}
+
+	/**
+	 * Build the order note for a successful capture.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 * @param int|null  $captured_amount The captured amount sent to Klarna, in minor units.
+	 * @param string    $capture_id The Klarna capture ID.
+	 *
+	 * @return string
+	 */
+	private function get_capture_note( $order, $captured_amount, $capture_id ) {
+		// Klarna amounts are in minor units, so keep both decimals whatever the store displays.
+		$price_args  = array(
+			'currency' => $order->get_currency(),
+			'decimals' => 2,
+		);
+		$order_total = (int) round( (float) $order->get_total() * 100 );
+
+		if ( null === $captured_amount || $order_total === $captured_amount ) {
+			$note = sprintf(
+				/* translators: [merchant-facing]. 1: Captured amount, formatted as a price. 2: Klarna capture ID. */
+				__( 'Klarna order captured. Captured amount: %1$s. Capture ID: %2$s.', 'klarna-payments-for-woocommerce' ),
+				wc_price( $order_total / 100, $price_args ),
+				$capture_id
+			);
+		} else {
+			$note = sprintf(
+				/* translators: [merchant-facing]. 1: Captured amount, formatted as a price. 2: Order total, formatted as a price. 3: Klarna capture ID. */
+				__( 'Klarna order captured. Captured amount: %1$s (order total: %2$s). Capture ID: %3$s.', 'klarna-payments-for-woocommerce' ),
+				wc_price( $captured_amount / 100, $price_args ),
+				wc_price( $order_total / 100, $price_args ),
+				$capture_id
+			);
+		}
+
+		// Ask Klarna rather than infer it, so captures made elsewhere are counted too.
+		$klarna_order = $this->retrieve_klarna_order( $order->get_id() );
+
+		if ( is_wp_error( $klarna_order ) || ! isset( $klarna_order->remaining_authorized_amount ) ) {
+			/* translators: [merchant-facing]. */
+			return $note . ' ' . __( 'The capture status of the Klarna order could not be checked.', 'klarna-payments-for-woocommerce' );
+		}
+
+		$remaining = (int) $klarna_order->remaining_authorized_amount;
+
+		if ( 0 >= $remaining ) {
+			/* translators: [merchant-facing]. */
+			return $note . ' ' . __( 'The Klarna order is fully captured.', 'klarna-payments-for-woocommerce' );
+		}
+
+		return $note . ' ' . sprintf(
+			/* translators: [merchant-facing]. %s: Remaining authorized amount, formatted as a price. */
+			__( 'The Klarna order is not fully captured. Remaining authorized amount: %s.', 'klarna-payments-for-woocommerce' ),
+			wc_price( $remaining / 100, $price_args )
+		);
 	}
 
 	/**
@@ -715,8 +805,8 @@ class OrderManagement {
 		$line_item_totals_json     = filter_input( INPUT_POST, 'line_item_totals', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		$line_item_tax_totals_json = filter_input( INPUT_POST, 'line_item_tax_totals', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 
-		$line_item_totals     = json_decode( htmlspecialchars_decode( $line_item_totals_json ), true ) ?? array();
-		$line_item_tax_totals = json_decode( htmlspecialchars_decode( $line_item_tax_totals_json ), true ) ?? array();
+		$line_item_totals     = json_decode( htmlspecialchars_decode( $line_item_totals_json, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ), true ) ?? array();
+		$line_item_tax_totals = json_decode( htmlspecialchars_decode( $line_item_tax_totals_json, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ), true ) ?? array();
 
 		foreach ( $line_item_totals as $key => $total ) {
 			if ( 'klarna_return_fee' === $key ) {

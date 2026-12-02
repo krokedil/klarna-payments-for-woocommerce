@@ -6,8 +6,8 @@ Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 8.0
 WC requires at least: 5.6.0
-WC tested up to: 11.3.0
-Stable tag: 4.14.0
+WC tested up to: 11.3.1
+Stable tag: 4.14.1
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -69,6 +69,19 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 2. Express checkout
 
 == Changelog ==
+= 2026-12-02    - version 4.14.1 =
+* Tweak         - The Sign in with Klarna settings now link to the documented siwk_scope filter instead of an outdated external page, and note that every additional scope must be enabled for the client in the Klarna Merchant Portal.
+* Tweak         - Order management errors are now logged when Klarna cannot be reached, and the order note includes the reason.
+* Tweak         - Resolved findings from the WooCommerce.com code tests.
+* Tweak         - The notice about the separate Klarna Order Management plugin is now also shown to merchants who use Kustom Checkout.
+* Tweak         - The capture order note now shows the amount actually captured, adds the order total when the two differ, and says whether the Klarna order is fully captured.
+* Fix           - The feature availability check now works with older Klarna API credentials that are not prefixed klarna_, so merchants no longer need to generate new credentials to avoid an "Invalid credentials" error when saving the settings.
+* Fix           - Klarna Express Checkout (one step) now sends the product ID as the line item reference when a product has no SKU, the same as the regular Klarna checkout, instead of sending an empty reference.
+* Fix           - Klarna Express Checkout one-step orders now follow Klarna's fraud assessment in the same way as the regular checkout.
+* Fix           - The Klarna On-Site Messaging shortcode now works wherever it is rendered, so placements added through page builders, headers, footers or theme templates show up instead of staying empty.
+* Fix           - Klarna Express Checkout (two step) now shows an error notice on the cart and product page when the payment can't be started, instead of doing nothing.
+* Fix           - The Klarna order management box no longer offers Capture or Cancel for an order that has order management turned off or has not been paid, and hides the actions dropdown when there is nothing to choose.
+
 = 2026-11-17    - version 4.14.0 =
 * Feature       - Added an "Export order for support" button to the Klarna Order Management box on the order page, which downloads the order data, order notes and system status report as a JSON file to send to support.
 * Feature       - Added support for passing interoperability data to third party payment providers using Klarna Express Checkout.
