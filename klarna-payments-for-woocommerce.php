@@ -12,7 +12,7 @@
  * Domain Path: /languages
  *
  * WC requires at least: 5.6.0
- * WC tested up to: 11.3.0
+ * WC tested up to: 11.3.1
  * Requires Plugins: woocommerce
  *
  * Copyright (c) 2017-2026 Krokedil
