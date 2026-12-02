@@ -111,6 +111,44 @@ class KecOrderLockTest extends IntegrationTestCase {
 		$this->assertCount( $items_before, $saved->get_items( 'shipping' ) );
 	}
 
+	/**
+	 * @dataProvider provide_late_callback_sessions
+	 */
+	public function test_a_late_shipping_address_change_does_not_create_a_second_order( bool $session_cleared ): void {
+		$this->haveCustomerAddress( $this->swedishAddress(), $this->swedishAddress() );
+		WC()->session->set( 'kec_one_step_unique_id', 'kec-unique-id' );
+		$this->haveCartWith( [ [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ), 1 ] ] );
+		$this->haveChosenFlatRateShipping( 'SE' );
+		OneStepCheckout::get_shipping_address_change_body( [ 'country' => 'SE' ], self::PAYMENT_REQUEST_ID );
+
+		$order = wc_get_order( WC()->session->get( 'kec_one_step_order_id' ) );
+		OneStepCheckout::lock_order( $order );
+		if ( $session_cleared ) {
+			WC()->session->__unset( 'kec_one_step_order_id' );
+		}
+
+		$body = OneStepCheckout::get_shipping_address_change_body( [ 'country' => 'SE' ], self::PAYMENT_REQUEST_ID );
+
+		$orders = wc_get_orders(
+			[
+				'limit'      => -1,
+				'meta_key'   => '_kec_payment_request_id',
+				'meta_value' => self::PAYMENT_REQUEST_ID,
+			]
+		);
+		$this->assertCount( 1, $orders, 'The payment request keeps the one order Klarna is confirming.' );
+		$this->assertSame( $order->get_id(), $orders[0]->get_id() );
+		$this->assertNotEmpty( $body['shippingOptions'], 'The callback is still answered.' );
+	}
+
+	/** @return array<string, array{0: bool}> */
+	public function provide_late_callback_sessions(): array {
+		return [
+			'session still points at the locked order' => [ false ],
+			'session cleared by the return'            => [ true ],
+		];
+	}
+
 	/** Adds a pricier flat rate to the zone of the given rate, as in KecOneStepCheckoutTest. */
 	private function haveSecondFlatRate( string $rate_id ): string {
 		$zone        = \WC_Shipping_Zones::get_zone_by( 'instance_id', (int) substr( $rate_id, strlen( 'flat_rate:' ) ) );

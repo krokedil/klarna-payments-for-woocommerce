@@ -774,6 +774,34 @@ class OneStepCheckout {
 	}
 
 	/**
+	 * Get a recent order that was created for the payment request.
+	 *
+	 * @param string $payment_request_id The Klarna payment request ID.
+	 *
+	 * @return \WC_Order|false The order, or false if none matches the payment request.
+	 */
+	private static function get_order_by_payment_request_id( $payment_request_id ) {
+		if ( empty( $payment_request_id ) ) {
+			return false;
+		}
+
+		$orders = wc_get_orders(
+			array(
+				'limit'        => 1,
+				'meta_key'     => '_kec_payment_request_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'   => $payment_request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_compare' => '=',
+				'created_via'  => 'klarna_express_checkout',
+				'date_created' => '>' . ( time() - ( \DAY_IN_SECONDS * 2 ) ),
+			)
+		);
+
+		$order = empty( $orders ) ? false : reset( $orders );
+
+		return $order && $order->get_meta( '_kec_payment_request_id' ) === $payment_request_id ? $order : false;
+	}
+
+	/**
 	 * Add products from the cart to the order.
 	 *
 	 * @param \WC_Order $order The WooCommerce order. Passed by reference.
@@ -854,6 +882,16 @@ class OneStepCheckout {
 	 * @return \WC_Order|false
 	 */
 	private static function update_or_create_wc_order( $payment_request_id ) {
+		// A late callback must not start a second order for a payment request Klarna is already confirming.
+		if ( ! self::get_reusable_session_order() ) {
+			$handed_over = self::get_order_by_payment_request_id( $payment_request_id );
+
+			if ( $handed_over ) {
+				Logger::warning( 'One-step order not created, the payment request already has an order', array(), $handed_over );
+				return false;
+			}
+		}
+
 		$order = self::get_wc_order();
 
 		if ( ! $order || is_wp_error( $order ) ) {
