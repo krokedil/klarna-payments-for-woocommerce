@@ -132,6 +132,8 @@ class KecLoggingTest extends IntegrationTestCase {
 			[
 				'payment_request_id' => 'krn:payment-request:completed',
 				'state'              => 'COMPLETED',
+				'amount'             => OneStepCheckout::format_price( $order->get_total() ),
+				'currency'           => $order->get_currency(),
 			]
 		);
 
@@ -178,6 +180,8 @@ class KecLoggingTest extends IntegrationTestCase {
 			[
 				'payment_request_id' => 'krn:payment-request:shipping',
 				'state'              => 'COMPLETED',
+				'amount'             => OneStepCheckout::format_price( $order->get_total() ),
+				'currency'           => $order->get_currency(),
 				'shipping'           => [
 					'recipient' => [ 'given_name' => 'Notified' ],
 					'address'   => [ 'city' => 'Umeå' ],

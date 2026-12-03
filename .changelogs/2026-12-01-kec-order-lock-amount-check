@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+Klarna Express Checkout (one step) now locks the order while Klarna confirms the payment, and puts the order on hold instead of completing it if the order total does not match the amount Klarna authorized.
