@@ -181,7 +181,8 @@ class SessionTest extends IntegrationTestCase {
 		$this->assertSame( $this->authorizationUrl( $new_secret ), $this->createCalls()[1]['json']['merchant_urls']['authorization'] );
 	}
 
-	public function test_a_session_stored_without_a_secret_gets_one_with_its_next_update(): void {
+	/** Even with nothing else changed, or checkout would store no secret and accept any callback for the order. */
+	public function test_a_session_stored_without_a_secret_is_updated_to_carry_one(): void {
 		$this->haveCartWith( [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ] );
 		$this->resetHttpInterception();
 
@@ -193,7 +194,6 @@ class SessionTest extends IntegrationTestCase {
 		unset( $stored['callback_secret'] );
 		WC()->session->set( 'kp_session_data', wp_json_encode( $stored ) );
 
-		$this->applyCartChange( 'billing' );
 		$this->willUpdateSession();
 		KP_WC()->session->get_session();
 

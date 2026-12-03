@@ -129,7 +129,7 @@ class KP_Session {
 		}
 
 		// If we already have a Klarna session and session does not need an update, return the Klarna session.
-		if ( null !== $this->klarna_session && ! $this->session_needs_update( $order ) ) {
+		if ( null !== $this->klarna_session && ! empty( $this->callback_secret ) && ! $this->session_needs_update( $order ) ) {
 			return $this->klarna_session;
 		}
 
