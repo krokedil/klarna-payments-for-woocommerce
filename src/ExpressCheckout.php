@@ -366,6 +366,7 @@ class ExpressCheckout {
 		// A paid order is already linked to a Klarna order, placing it again would overwrite that link.
 		if ( ! empty( $order->get_date_paid() ) ) {
 			KP_WC()->logger()->info( "[KEC Two Step] Order {$order->get_id()} is already paid, the order was not placed with Klarna again." );
+			kp_unset_session_values();
 			return array(
 				'result'   => 'success',
 				'redirect' => $order->get_checkout_order_received_url(),
