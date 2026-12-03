@@ -150,6 +150,58 @@ class SessionTest extends IntegrationTestCase {
 		remove_action( 'woocommerce_after_calculate_totals', [ KP_WC()->session, 'get_session' ], 999999 );
 	}
 
+	/**
+	 * Klarna calls the authorization URL it holds for the session, so the secret in it must stay
+	 * the one stored for that session, and a session Klarna has never seen gets a fresh one.
+	 */
+	public function test_the_authorization_callback_url_carries_the_sessions_secret(): void {
+		$this->haveCartWith( [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ] );
+		$this->resetHttpInterception();
+
+		$this->willCreateSession();
+		KP_WC()->session->get_session();
+
+		$secret = (string) $this->storedSession()['callback_secret'];
+		$this->assertMatchesRegularExpression( '/^[A-Za-z0-9]{32}$/', $secret );
+		$this->assertSame( $this->authorizationUrl( $secret ), $this->createCalls()[0]['json']['merchant_urls']['authorization'] );
+
+		$this->applyCartChange( 'billing' );
+		$this->willUpdateSession();
+		KP_WC()->session->get_session();
+
+		$this->assertSame( $secret, $this->storedSession()['callback_secret'], 'An update keeps the secret Klarna already holds.' );
+		$this->assertSame( $this->authorizationUrl( $secret ), $this->updateCalls()[0]['json']['merchant_urls']['authorization'] );
+
+		$this->applyCartChange( 'locale' );
+		$this->willCreateSession( [ 'session_id' => 'sess-2' ] );
+		KP_WC()->session->get_session();
+
+		$new_secret = (string) $this->storedSession()['callback_secret'];
+		$this->assertNotSame( $secret, $new_secret, 'A new session gets a new secret.' );
+		$this->assertSame( $this->authorizationUrl( $new_secret ), $this->createCalls()[1]['json']['merchant_urls']['authorization'] );
+	}
+
+	public function test_a_session_stored_without_a_secret_gets_one_with_its_next_update(): void {
+		$this->haveCartWith( [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ] );
+		$this->resetHttpInterception();
+
+		$this->willCreateSession();
+		KP_WC()->session->get_session();
+
+		// The shape a session was stored in before the secret was added.
+		$stored = $this->storedSession();
+		unset( $stored['callback_secret'] );
+		WC()->session->set( 'kp_session_data', wp_json_encode( $stored ) );
+
+		$this->applyCartChange( 'billing' );
+		$this->willUpdateSession();
+		KP_WC()->session->get_session();
+
+		$secret = (string) $this->storedSession()['callback_secret'];
+		$this->assertNotSame( '', $secret );
+		$this->assertSame( $this->authorizationUrl( $secret ), $this->updateCalls()[0]['json']['merchant_urls']['authorization'] );
+	}
+
 	public function test_a_country_change_starts_a_new_session_rather_than_patching_the_old(): void {
 		$this->configureStore( [ 'country' => 'DE', 'currency' => 'EUR', 'calc_taxes' => false ] );
 		$this->setKlarnaSettings(
@@ -189,6 +241,8 @@ class SessionTest extends IntegrationTestCase {
 
 		$this->willCreateSession();
 		KP_WC()->session->get_session();
+
+		$placeholders['<callback-secret>'] = $this->storedSession()['callback_secret'];
 
 		$this->assertRequestMatchesSnapshot( $this->createCalls()[0], 'session-' . $scenario, $placeholders );
 	}
@@ -408,6 +462,10 @@ class SessionTest extends IntegrationTestCase {
 	}
 
 	/** @return array<string, mixed> */
+	private function authorizationUrl( string $secret ): string {
+		return home_url( '/wc-api/KP_WC_AUTHORIZATION' ) . '?kp_secret=' . $secret;
+	}
+
 	private function storedSession(): array {
 		return json_decode( WC()->session->get( 'kp_session_data' ), true );
 	}

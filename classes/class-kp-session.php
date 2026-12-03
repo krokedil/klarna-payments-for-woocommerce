@@ -76,6 +76,13 @@ class KP_Session {
 	public $session_credentials_country = null;
 
 	/**
+	 * The secret in the authorization callback URL Klarna holds for this session.
+	 *
+	 * @var string|null
+	 */
+	public $callback_secret = null;
+
+	/**
 	 * Class constructor.
 	 */
 	public function __construct() {
@@ -118,6 +125,7 @@ class KP_Session {
 			$this->session_locale              = null;
 			$this->session_currency            = null;
 			$this->session_credentials_country = null;
+			$this->callback_secret             = null;
 		}
 
 		// If we already have a Klarna session and session does not need an update, return the Klarna session.
@@ -127,11 +135,18 @@ class KP_Session {
 
 		// If we have a Klarna session and we get here, we should update it.
 		if ( null !== $this->klarna_session ) {
+			// A session stored before the secret was added gets one with this update.
+			if ( empty( $this->callback_secret ) ) {
+				$this->callback_secret = self::generate_callback_secret();
+			}
+
 			$result = KP_WC()->api->update_session( kp_get_klarna_country( $order ), $this->klarna_session['session_id'], $order_id );
 			return $this->process_result( $result, $order );
 		}
 
 		// If we get here, we should create a new Klarna session. Pass true to include_address if we have an order.
+		$this->callback_secret = self::generate_callback_secret();
+
 		$result = KP_WC()->api->create_session( kp_get_klarna_country( $order ), $order_id, null !== $order );
 
 		// Process result and return the Klarna session.
@@ -162,6 +177,7 @@ class KP_Session {
 		$this->session_locale              = null;
 		$this->session_currency            = null;
 		$this->session_credentials_country = null;
+		$this->callback_secret             = null;
 
 		// If we have an order, get the Klarna session from order meta.
 		$session_data = $order ? $order->get_meta( '_kp_session_data', true ) : WC()->session->get( 'kp_session_data' );
@@ -187,6 +203,7 @@ class KP_Session {
 		// Sessions stored before these were added will not have them.
 		$this->session_currency            = $session_data['session_currency'] ?? null;
 		$this->session_credentials_country = $session_data['session_credentials_country'] ?? null;
+		$this->callback_secret             = $session_data['callback_secret'] ?? null;
 	}
 
 	/**
@@ -414,6 +431,24 @@ class KP_Session {
 	 */
 	public function get_klarna_session_id() {
 		return $this->klarna_session ? $this->klarna_session['session_id'] : null;
+	}
+
+	/**
+	 * Get the secret in the authorization callback URL of the current Klarna session.
+	 *
+	 * @return string|null
+	 */
+	public function get_callback_secret() {
+		return $this->callback_secret;
+	}
+
+	/**
+	 * Generate a secret for the authorization callback URL.
+	 *
+	 * @return string
+	 */
+	private static function generate_callback_secret() {
+		return wp_generate_password( 32, false );
 	}
 
 	/**

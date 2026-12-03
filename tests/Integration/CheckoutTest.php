@@ -40,6 +40,7 @@ class CheckoutTest extends IntegrationTestCase {
 		$this->assertSame( $expected_meta['_wc_klarna_environment'], $reloaded->get_meta( '_wc_klarna_environment' ) );
 		$this->assertSame( $expected_meta['_wc_klarna_country'], $reloaded->get_meta( '_wc_klarna_country' ) );
 		$this->assertSame( $expected_meta['_kp_session_id'], $reloaded->get_meta( '_kp_session_id' ) );
+		$this->assertSame( $this->callbackSecretOf( $fork, $reloaded ), $reloaded->get_meta( \KP_Callbacks::SECRET_META ), 'The order keeps the secret of the session Klarna will call back for.' );
 
 		switch ( $fork ) {
 			case 'shortcode':
@@ -264,6 +265,20 @@ class CheckoutTest extends IntegrationTestCase {
 				$args
 			)
 		);
+	}
+
+	/** The secret stored with the session the fork paid with. Express checkout sessions have no callback URL. */
+	private function callbackSecretOf( string $fork, \WC_Order $order ): string {
+		$stored = 'blocks' === $fork ? $order->get_meta( '_kp_session_data' ) : WC()->session->get( 'kp_session_data' );
+
+		if ( 'kec' === $fork ) {
+			return '';
+		}
+
+		$secret = (string) ( json_decode( (string) $stored, true )['callback_secret'] ?? '' );
+		$this->assertNotSame( '', $secret, 'Fixture failed to store a secret with the session.' );
+
+		return $secret;
 	}
 
 	private function arrangeFork( string $fork ): void {

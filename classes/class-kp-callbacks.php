@@ -14,6 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class KP_Callbacks {
 	/**
+	 * The query parameter that carries the per-session secret in the authorization callback URL.
+	 */
+	const SECRET_PARAM = 'kp_secret';
+
+	/**
+	 * The order meta key the per-session secret is stored under.
+	 */
+	const SECRET_META = '_kp_callback_secret';
+
+	/**
 	 * Class constructor.
 	 */
 	public function __construct() {
@@ -28,18 +38,20 @@ class KP_Callbacks {
 	 * @return void
 	 */
 	public function authorization_cb() {
-		$data = json_decode( file_get_contents( 'php://input' ), true );
+		$data   = json_decode( file_get_contents( 'php://input' ), true );
+		$secret = filter_input( INPUT_GET, self::SECRET_PARAM, FILTER_SANITIZE_SPECIAL_CHARS );
 
-		status_header( $this->handle_authorization_payload( is_array( $data ) ? $data : array() ) );
+		status_header( $this->handle_authorization_payload( is_array( $data ) ? $data : array(), is_string( $secret ) ? $secret : '' ) );
 	}
 
 	/**
 	 * Decide what to do with an authorization callback payload.
 	 *
-	 * @param array $data The decoded callback payload.
+	 * @param array  $data   The decoded callback payload.
+	 * @param string $secret The secret from the callback URL.
 	 * @return int The HTTP status code to respond with.
 	 */
-	public function handle_authorization_payload( $data ) {
+	public function handle_authorization_payload( $data, $secret = '' ) {
 		$session_id = isset( $data['session_id'] ) && is_scalar( $data['session_id'] ) ? sanitize_text_field( (string) $data['session_id'] ) : '';
 		$auth_token = isset( $data['authorization_token'] ) && is_scalar( $data['authorization_token'] ) ? sanitize_text_field( (string) $data['authorization_token'] ) : '';
 
@@ -61,7 +73,15 @@ class KP_Callbacks {
 			return 200;
 		}
 
-		$rate_limit_key = 'kp_authorization_' . md5( $session_id . ':' . $auth_token );
+		// Check the secret before the rate limit; older orders without a stored secret remain accepted.
+		$expected_secret = (string) $order->get_meta( self::SECRET_META, true );
+		if ( '' !== $expected_secret && ! hash_equals( $expected_secret, (string) $secret ) ) {
+			self::log_authorization( sprintf( 'Declined a callback for session %s: the callback URL did not carry the secret of the session.', $session_id ) );
+			return 403;
+		}
+
+		// Key on the session alone so changing the caller-controlled authorization token cannot bypass the limit.
+		$rate_limit_key = 'kp_authorization_' . md5( $session_id );
 		if ( WC_Rate_Limiter::retried_too_soon( $rate_limit_key ) ) {
 			self::log_authorization( sprintf( 'Throttled a repeated callback for session %s.', $session_id ) );
 			return 429;

@@ -51,7 +51,7 @@
         },
         "options": null,
         "merchant_urls": {
-            "authorization": "<site>/wc-api/KP_WC_AUTHORIZATION"
+            "authorization": "<site>/wc-api/KP_WC_AUTHORIZATION?kp_secret=<callback-secret>"
         }
     }
 }

@@ -209,6 +209,59 @@ class CallbacksTest extends IntegrationTestCase {
 		$this->assertSame( [], $this->queuedAuthorizations( $session_id ) );
 	}
 
+	/**
+	 * Klarna calls the URL it was given with the session, secret included. A request that does
+	 * not carry it is refused before it reaches the queue.
+	 *
+	 * @dataProvider provide_callback_secrets
+	 */
+	public function test_the_session_secret_decides_whether_the_callback_is_queued( ?string $stored, string $sent, int $status ): void {
+		$order = $this->haveOrderAwaitingAuthorization();
+
+		if ( null !== $stored ) {
+			$order->update_meta_data( \KP_Callbacks::SECRET_META, $stored );
+			$order->save();
+		}
+
+		$this->assertSame( $status, ( new \KP_Callbacks() )->handle_authorization_payload( $this->callbackData(), $sent ) );
+		$this->assertCount( 200 === $status ? 1 : 0, $this->queuedAuthorizations() );
+	}
+
+	/** @return array<string, array{0: string|null, 1: string, 2: int}> */
+	public function provide_callback_secrets(): array {
+		return [
+			'the session secret'                 => [ 'secret-1', 'secret-1', 200 ],
+			'another secret'                     => [ 'secret-1', 'secret-2', 403 ],
+			'no secret'                          => [ 'secret-1', '', 403 ],
+			// Sessions created before the secret existed have no URL with one in it at Klarna.
+			'an order placed before secrets'     => [ null, '', 200 ],
+		];
+	}
+
+	public function test_a_refused_callback_does_not_hold_back_klarnas_own(): void {
+		$order = $this->haveOrderAwaitingAuthorization();
+		$order->update_meta_data( \KP_Callbacks::SECRET_META, 'secret-1' );
+		$order->save();
+		$callbacks = new \KP_Callbacks();
+
+		$forged  = $callbacks->handle_authorization_payload( $this->callbackData(), 'guessed' );
+		$genuine = $callbacks->handle_authorization_payload( $this->callbackData(), 'secret-1' );
+
+		$this->assertSame( [ 403, 200 ], [ $forged, $genuine ] );
+		$this->assertCount( 1, $this->queuedAuthorizations() );
+	}
+
+	public function test_a_new_authorization_token_per_request_does_not_pass_the_throttle(): void {
+		$this->haveOrderAwaitingAuthorization( 'sess-tokens' );
+		$callbacks = new \KP_Callbacks();
+
+		$first  = $callbacks->handle_authorization_payload( $this->callbackData( 'sess-tokens', 'auth-token-1' ) );
+		$second = $callbacks->handle_authorization_payload( $this->callbackData( 'sess-tokens', 'auth-token-2' ) );
+
+		$this->assertSame( [ 200, 429 ], [ $first, $second ] );
+		$this->assertCount( 1, $this->queuedAuthorizations( 'sess-tokens' ), 'The token is the caller\'s to choose, so the throttle holds per session.' );
+	}
+
 	public function test_the_throttle_window_is_filterable(): void {
 		$this->haveOrderAwaitingAuthorization( 'sess-filterable' );
 		$callbacks = new \KP_Callbacks();
@@ -260,8 +313,8 @@ class CallbacksTest extends IntegrationTestCase {
 		return $order;
 	}
 
-	private function callbackData( string $session_id = 'sess-1' ): array {
-		return [ 'session_id' => $session_id, 'authorization_token' => 'auth-token-1' ];
+	private function callbackData( string $session_id = 'sess-1', string $auth_token = 'auth-token-1' ): array {
+		return [ 'session_id' => $session_id, 'authorization_token' => $auth_token ];
 	}
 
 	/**
