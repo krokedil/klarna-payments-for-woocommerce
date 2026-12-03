@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+Klarna Express Checkout (two step) no longer sends an order that is already paid to Klarna a second time, so the link to the original Klarna order is kept for capture and refund.
