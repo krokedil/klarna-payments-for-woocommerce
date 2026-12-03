@@ -305,8 +305,26 @@ class KP_Subscription {
 			return;
 		}
 
+		$this->change_payment_method( $subscription_id, $auth_token );
+	}
+
+	/**
+	 * Create a recurring token from the authorization and save it on the subscription.
+	 *
+	 * @param int    $subscription_id The subscription ID.
+	 * @param string $auth_token      The authorization token from Klarna.
+	 * @return void
+	 */
+	public function change_payment_method( $subscription_id, $auth_token ) {
 		$subscription = wcs_get_subscription( $subscription_id );
-		$response     = KP_WC()->api->create_customer_token( kp_get_klarna_country( $subscription ), $auth_token, $subscription_id );
+		$user_id      = get_current_user_id();
+
+		if ( empty( $subscription ) || 0 === $user_id || $subscription->get_customer_id() !== $user_id ) {
+			KP_Logger::log( sprintf( '[CHANGE PAYMENT METHOD]: Subscription %s does not belong to the current user, no recurring token was created.', absint( $subscription_id ) ) );
+			return;
+		}
+
+		$response = KP_WC()->api->create_customer_token( kp_get_klarna_country( $subscription ), $auth_token, $subscription_id );
 		if ( is_wp_error( $response ) && 'TOKEN_FAILED' === $response->get_error_code() ) {
 			$message = sprintf(
 				/* translators: [merchant-facing]. Error message. */
