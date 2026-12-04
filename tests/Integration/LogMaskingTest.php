@@ -99,6 +99,17 @@ class LogMaskingTest extends IntegrationTestCase {
 		$this->assertSame( '[REDACTED]', $entry['request']['body']['merchant_urls'] );
 	}
 
+	public function test_the_notification_signing_key_never_reaches_the_log(): void {
+		$this->willRespondWith( [ 'signing_key_id' => 'signing-key-id-1', 'signing_key' => 'kec-signing-key-never-logged' ] );
+
+		( new \Krokedil\Klarna\ExpressCheckout\Requests\Notification\CreateSigningKey( [ 'country' => 'SE' ] ) )->request();
+
+		$body = $this->loggedEntry( 'KEC: Create Notification Signing Key' )['response']['body'];
+
+		$this->assertStringNotContainsString( 'kec-signing-key-never-logged', $this->loggedText(), 'The signing key signs every notification and must never be logged.' );
+		$this->assertSame( 'signing-key-id-1', $body['signing_key_id'], 'The key id is what support matches a notification by.' );
+	}
+
 	/**
 	 * The order management layer logs what Klarna returns, which is the richest
 	 * customer record the plugin ever handles.

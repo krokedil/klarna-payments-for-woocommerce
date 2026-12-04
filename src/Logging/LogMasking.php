@@ -82,7 +82,10 @@ class LogMasking {
 	 * @return array
 	 */
 	public static function response_fields() {
-		return self::body_fields() + array( 'client_token' => 'mask' );
+		return self::body_fields() + array(
+			'client_token' => 'mask',
+			'signing_key'  => 'mask',
+		);
 	}
 
 	/**
