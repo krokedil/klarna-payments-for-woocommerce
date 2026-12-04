@@ -276,6 +276,7 @@ class KP_Subscription {
 		$success_url           = add_query_arg(
 			array(
 				'authorization_token' => '{{authorization_token}}',
+				'_kpnonce'            => wp_create_nonce( self::change_payment_nonce_action( $subscription->get_id() ) ),
 			),
 			$subscription->get_view_order_url()
 		);
@@ -305,7 +306,18 @@ class KP_Subscription {
 			return;
 		}
 
-		$this->change_payment_method( $subscription_id, $auth_token );
+		$nonce = filter_input( INPUT_GET, '_kpnonce', FILTER_SANITIZE_SPECIAL_CHARS );
+		$this->change_payment_method( $subscription_id, $auth_token, (string) $nonce );
+	}
+
+	/**
+	 * The nonce action that ties a change of payment method to one subscription.
+	 *
+	 * @param int $subscription_id The subscription ID.
+	 * @return string
+	 */
+	public static function change_payment_nonce_action( $subscription_id ) {
+		return 'kp_change_payment_' . absint( $subscription_id );
 	}
 
 	/**
@@ -313,9 +325,15 @@ class KP_Subscription {
 	 *
 	 * @param int    $subscription_id The subscription ID.
 	 * @param string $auth_token      The authorization token from Klarna.
+	 * @param string $nonce           The nonce added to the success URL for this subscription.
 	 * @return void
 	 */
-	public function change_payment_method( $subscription_id, $auth_token ) {
+	public function change_payment_method( $subscription_id, $auth_token, $nonce ) {
+		if ( ! wp_verify_nonce( $nonce, self::change_payment_nonce_action( $subscription_id ) ) ) {
+			KP_Logger::log( sprintf( '[CHANGE PAYMENT METHOD]: Invalid nonce for subscription %s, no recurring token was created.', absint( $subscription_id ) ) );
+			return;
+		}
+
 		$subscription = wcs_get_subscription( $subscription_id );
 		$user_id      = get_current_user_id();
 
