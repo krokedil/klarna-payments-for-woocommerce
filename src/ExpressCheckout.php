@@ -363,6 +363,16 @@ class ExpressCheckout {
 			throw new \Exception( __( 'Order verification failed.', 'klarna-payments-for-woocommerce' ) ); // phpcs:ignore
 		}
 
+		// A paid order is already linked to a Klarna order, placing it again would overwrite that link.
+		if ( ! empty( $order->get_date_paid() ) ) {
+			KP_WC()->logger()->info( "[KEC Two Step] Order {$order->get_id()} is already paid, the order was not placed with Klarna again." );
+			kp_unset_session_values();
+			return array(
+				'result'   => 'success',
+				'redirect' => $order->get_checkout_order_received_url(),
+			);
+		}
+
 		$place_order_response = KP_WC()->api->place_order( kp_get_klarna_country(), $auth_token, $order_id );
 
 		if ( is_wp_error( $place_order_response ) ) {
