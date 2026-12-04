@@ -425,6 +425,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		$kec_client_token = Krokedil\Klarna\ExpressCheckout\Session::get_client_token();
 		$order_key        = $order->get_order_key();
 		$order_id         = $order->get_id();
+		$callback_secret  = null;
 
 		if ( empty( $kec_client_token ) ) {
 			// Load any session data that we might have. Pass null instead of order identifier to load session from WC()->session.
@@ -432,6 +433,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 			$klarna_country      = KP_WC()->session->get_klarna_session_country( $order );
 			$credentials_country = KP_WC()->session->get_klarna_session_credentials_country( $order );
 			$klarna_session_id   = KP_WC()->session->get_klarna_session_id();
+			$callback_secret     = KP_WC()->session->get_callback_secret();
 
 			if ( empty( $klarna_country ) || empty( $klarna_session_id ) ) {
 				/* translators: [customer-facing]. */
@@ -450,6 +452,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		$environment = $this->testmode ? 'test' : 'live';
 		$order->add_meta_data( '_wc_klarna_environment', $environment, true );
 		$order->add_meta_data( '_kp_session_id', $klarna_session_id, true );
+		$this->save_callback_secret( $order, $callback_secret );
 
 		kp_save_order_credentials_meta( $order, $klarna_country, $credentials_country );
 
@@ -476,6 +479,22 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		}
 
 		return $return;
+	}
+
+	/**
+	 * Store the secret of the Klarna session's authorization callback URL on the order.
+	 *
+	 * @param WC_Order    $order  The WooCommerce order.
+	 * @param string|null $secret The secret of the Klarna session.
+	 * @return void
+	 */
+	private function save_callback_secret( $order, $secret ) {
+		if ( empty( $secret ) ) {
+			$order->delete_meta_data( KP_Callbacks::SECRET_META );
+			return;
+		}
+
+		$order->update_meta_data( KP_Callbacks::SECRET_META, $secret );
 	}
 
 	/**
@@ -508,6 +527,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		$environment = $this->testmode ? 'test' : 'live';
 		$order->add_meta_data( '_wc_klarna_environment', $environment, true );
 		$order->add_meta_data( '_kp_session_id', $session_id, true );
+		$this->save_callback_secret( $order, KP_WC()->session->get_callback_secret() );
 
 		kp_save_order_credentials_meta( $order, $klarna_country, $credentials_country );
 
