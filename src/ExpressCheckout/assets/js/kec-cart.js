@@ -120,16 +120,18 @@ jQuery(function ($) {
       }
 
       // WooCommerce empties variation_id on every change, before an AJAX variation lookup returns.
-      const variationId = $("form.variations_form input[name='variation_id']").val();
+      const variationId = $("form.variations_form")
+        .find('input[name="variation_id"], input.variation_id')
+        .val();
 
       // The same checks WooCommerce uses to disable the add to cart button.
       const variation = kec_cart.selectedVariation;
-      return (
-        variation !== null &&
-        String(variation.variation_id) === variationId &&
-        variation.is_purchasable !== false &&
-        variation.is_in_stock !== false &&
-        variation.variation_is_visible !== false
+      return Boolean(
+        variation &&
+          String(variation.variation_id) === variationId &&
+          variation.is_purchasable &&
+          variation.is_in_stock &&
+          variation.variation_is_visible
       );
     },
 
