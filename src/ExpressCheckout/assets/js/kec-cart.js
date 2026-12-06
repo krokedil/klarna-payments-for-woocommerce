@@ -14,6 +14,7 @@ jQuery(function ($) {
 
       $(document.body).on("woocommerce_variation_has_changed", kec_cart.onVariationSelectChange);
       $(document.body).on("found_variation", kec_cart.onFoundVariation);
+      $(document.body).on("reset_data", kec_cart.onResetVariation);
     },
 
     /**
@@ -85,15 +86,25 @@ jQuery(function ($) {
      * @returns {void}
      */
     onFoundVariation(event, variation) {
-      console.log("onFoundVariation", variation);
       kec_cart.selectedVariation = variation;
+      kec_cart.onVariationSelectChange();
 
       kec_cart.load();
     },
 
     /**
+     * Handle the reset variation event, fired when the selection no longer matches a variation.
+     *
+     * @returns {void}
+     */
+    onResetVariation() {
+      kec_cart.selectedVariation = null;
+      kec_cart.onVariationSelectChange();
+    },
+
+    /**
      * Checks if we are on a product page, and if so, if the product is a variable product.
-     * If it is, it will see if the customer has selected a variation.
+     * If it is, it will see if the customer has selected a variation that can be bought.
      *
      * @returns {boolean} True if we can continue, or if we need to wait for a variation to be set.
      */
@@ -108,7 +119,14 @@ jQuery(function ($) {
         return true;
       }
 
-      return kec_cart.selectedVariation !== null;
+      // The same checks WooCommerce uses to disable the add to cart button.
+      const variation = kec_cart.selectedVariation;
+      return (
+        variation !== null &&
+        variation.is_purchasable !== false &&
+        variation.is_in_stock !== false &&
+        variation.variation_is_visible !== false
+      );
     },
 
     /**
@@ -125,8 +143,8 @@ jQuery(function ($) {
       if (is_product_page) {
         const setCartResult = kec_cart.productPageHandler();
 
-        if (!setCartResult) {
-          kec_cart.showError();
+        if (!setCartResult.success) {
+          kec_cart.showError(setCartResult.notice);
           return;
         }
       }
@@ -181,13 +199,14 @@ jQuery(function ($) {
     /**
      * Show an error notice to the customer.
      *
+     * @param {string} [message] The notice to show, defaults to the generic KEC error.
      * @returns {void}
      */
-    showError() {
+    showError(message) {
       kec_cart.clearError();
 
       const $notice = $('<div class="woocommerce-error kec-error" role="alert"></div>');
-      $notice.text(kec_cart_params.i18n.error);
+      $notice.text(message || kec_cart_params.i18n.error);
 
       const $wrapper = $(".woocommerce-notices-wrapper").first();
       if ($wrapper.length) {
@@ -222,13 +241,17 @@ jQuery(function ($) {
     /**
      * Handle the product page logic.
      *
-     * @returns {void}
+     * @returns {{success: boolean, notice: string}}
      */
     productPageHandler() {
       const { is_product_page, product } = kec_cart_params;
 
       if (!is_product_page && kec_cart.checkVariation()) {
-        return;
+        return { success: true, notice: "" };
+      }
+
+      if (!kec_cart.checkVariation()) {
+        return { success: false, notice: "" };
       }
 
       let variationId = null;
@@ -305,12 +328,12 @@ jQuery(function ($) {
      * @param {number} productId
      * @param {number|null} variationId
      *
-     * @returns {boolean}
+     * @returns {{success: boolean, notice: string}} The notice is the reason to show the customer, if any.
      */
     setCustomerCart(productId, variationId = null) {
       const { url, nonce, method } = kec_cart_params.ajax.set_cart;
 
-      let result = false;
+      const result = { success: false, notice: "" };
 
       $.ajax({
         type: method,
@@ -322,9 +345,10 @@ jQuery(function ($) {
         },
         async: false,
         success: (response) => {
-          result = response.success || false;
+          result.success = response.success || false;
 
-          if (!result) {
+          if (!result.success) {
+            result.notice = (response.data && response.data.notice) || "";
             kec_cart.logError("Could not set the cart", response.data);
           }
         },

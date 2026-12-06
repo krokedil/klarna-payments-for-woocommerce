@@ -122,15 +122,56 @@ class AJAX {
 			wp_send_json_error( 'No product ID was posted' );
 		}
 
+		// Check before emptying the cart, so a product that cannot be bought leaves the shopper's cart as it was.
+		$product = wc_get_product( ! empty( $variation_id ) ? $variation_id : $product_id );
+		if ( ! $product || ! $product->is_purchasable() ) {
+			$this->send_set_cart_error( __( 'Sorry, this product cannot be purchased.', 'klarna-payments-for-woocommerce' ) );
+		}
+
+		if ( ! $product->is_in_stock() ) {
+			/* translators: %s: The product name. */
+			$this->send_set_cart_error( sprintf( __( 'You cannot add "%s" to the cart because the product is out of stock.', 'klarna-payments-for-woocommerce' ), $product->get_name() ) );
+		}
+
 		WC()->cart->empty_cart();
 
 		$result = WC()->cart->add_to_cart( $product_id, 1, $variation_id );
 
 		if ( ! $result ) {
-			wp_send_json_error( 'Could not add the product to the cart' );
+			// Show WooCommerce's own reason now, and clear it so it is not shown again on the next page.
+			$errors = wc_get_notices( 'error' );
+			$notice = $errors[0]['notice'] ?? '';
+			$this->clear_error_notices();
+			$this->send_set_cart_error( $notice );
 		}
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Send a failed set cart response, with a notice to show the customer.
+	 *
+	 * @param string $notice The reason to show the customer. Empty to show the generic KEC error.
+	 * @return void
+	 */
+	private function send_set_cart_error( $notice ) {
+		wp_send_json_error(
+			array(
+				'message' => 'Could not add the product to the cart',
+				'notice'  => html_entity_decode( wp_strip_all_tags( $notice ), ENT_QUOTES, 'UTF-8' ),
+			)
+		);
+	}
+
+	/**
+	 * Remove the queued WooCommerce error notices, and keep the other notice types.
+	 *
+	 * @return void
+	 */
+	private function clear_error_notices() {
+		$notices = wc_get_notices();
+		unset( $notices['error'] );
+		wc_set_notices( $notices );
 	}
 
 	/**
