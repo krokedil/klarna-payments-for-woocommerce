@@ -124,25 +124,31 @@ class AJAX {
 
 		// Check before emptying the cart, so a product that cannot be bought leaves the shopper's cart as it was.
 		$product = wc_get_product( ! empty( $variation_id ) ? $variation_id : $product_id );
-		if ( ! $product || ! $product->is_purchasable() ) {
-			$this->send_set_cart_error( __( 'Sorry, this product cannot be purchased.', 'klarna-payments-for-woocommerce' ) );
+		if ( ! $product ) {
+			$this->send_set_cart_error( '' );
+		}
+
+		// Run WooCommerce's message filters, so a merchant's custom message is shown like on add to cart.
+		if ( ! $product->is_purchasable() ) {
+			$message = __( 'Sorry, this product cannot be purchased.', 'klarna-payments-for-woocommerce' );
+			$this->send_set_cart_error( apply_filters( 'woocommerce_cart_product_cannot_be_purchased_message', $message, $product ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
 		}
 
 		if ( ! $product->is_in_stock() ) {
 			/* translators: %s: The product name. */
-			$this->send_set_cart_error( sprintf( __( 'You cannot add "%s" to the cart because the product is out of stock.', 'klarna-payments-for-woocommerce' ), $product->get_name() ) );
+			$message = sprintf( __( 'You cannot add "%s" to the cart because the product is out of stock.', 'klarna-payments-for-woocommerce' ), $product->get_name() );
+			$this->send_set_cart_error( apply_filters( 'woocommerce_cart_product_out_of_stock_message', $message, $product ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
 		}
 
 		WC()->cart->empty_cart();
 
-		$result = WC()->cart->add_to_cart( $product_id, 1, $variation_id );
+		$queued_errors = count( wc_get_notices( 'error' ) );
+		$result        = WC()->cart->add_to_cart( $product_id, 1, $variation_id );
 
 		if ( ! $result ) {
 			// Show WooCommerce's own reason now, and clear it so it is not shown again on the next page.
-			$errors = wc_get_notices( 'error' );
-			$notice = $errors[0]['notice'] ?? '';
-			$this->clear_error_notices();
-			$this->send_set_cart_error( $notice );
+			$new_errors = $this->take_error_notices_since( $queued_errors );
+			$this->send_set_cart_error( $new_errors[0]['notice'] ?? '' );
 		}
 
 		wp_send_json_success();
@@ -164,14 +170,18 @@ class AJAX {
 	}
 
 	/**
-	 * Remove the queued WooCommerce error notices, and keep the other notice types.
+	 * Remove and return the error notices queued after the first $offset ones, keeping all others.
 	 *
-	 * @return void
+	 * @param int $offset The number of error notices that were queued before.
+	 * @return array The removed error notices.
 	 */
-	private function clear_error_notices() {
-		$notices = wc_get_notices();
-		unset( $notices['error'] );
+	private function take_error_notices_since( $offset ) {
+		$notices          = wc_get_notices();
+		$errors           = $notices['error'] ?? array();
+		$notices['error'] = array_slice( $errors, 0, $offset );
 		wc_set_notices( $notices );
+
+		return array_slice( $errors, $offset );
 	}
 
 	/**

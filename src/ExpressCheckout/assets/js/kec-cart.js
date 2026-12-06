@@ -119,10 +119,14 @@ jQuery(function ($) {
         return true;
       }
 
+      // WooCommerce empties variation_id on every change, before an AJAX variation lookup returns.
+      const variationId = $("form.variations_form input[name='variation_id']").val();
+
       // The same checks WooCommerce uses to disable the add to cart button.
       const variation = kec_cart.selectedVariation;
       return (
         variation !== null &&
+        String(variation.variation_id) === variationId &&
         variation.is_purchasable !== false &&
         variation.is_in_stock !== false &&
         variation.variation_is_visible !== false
@@ -246,12 +250,12 @@ jQuery(function ($) {
     productPageHandler() {
       const { is_product_page, product } = kec_cart_params;
 
-      if (!is_product_page && kec_cart.checkVariation()) {
-        return { success: true, notice: "" };
-      }
-
       if (!kec_cart.checkVariation()) {
         return { success: false, notice: "" };
+      }
+
+      if (!is_product_page) {
+        return { success: true, notice: "" };
       }
 
       let variationId = null;
