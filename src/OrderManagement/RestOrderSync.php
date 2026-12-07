@@ -81,6 +81,40 @@ class RestOrderSync {
 			);
 		}
 
+		return $this->validate_klarna_order_status( $order );
+	}
+
+	/**
+	 * Checks the Klarna order itself, which may have been captured or cancelled outside WooCommerce.
+	 *
+	 * @param \WC_Order $order The order with the request applied, not yet saved.
+	 *
+	 * @return \WC_Order|\WP_Error The order, or an error that stops the request.
+	 */
+	private function validate_klarna_order_status( $order ) {
+		$klarna_order = $this->order_management->retrieve_klarna_order( $order->get_id() );
+		if ( is_wp_error( $klarna_order ) || ! isset( $klarna_order->status ) ) {
+			return $order;
+		}
+
+		if ( in_array( $klarna_order->status, array( 'CAPTURED', 'PART_CAPTURED' ), true ) ) {
+			return new \WP_Error(
+				'klarna_order_already_captured',
+				/* translators: [developer-facing]. */
+				__( 'The order lines cannot be changed because the Klarna order has already been captured.', 'klarna-payments-for-woocommerce' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( 'CANCELLED' === $klarna_order->status ) {
+			return new \WP_Error(
+				'klarna_order_cancelled',
+				/* translators: [developer-facing]. */
+				__( 'The order lines cannot be changed because the Klarna order has been cancelled.', 'klarna-payments-for-woocommerce' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		return $order;
 	}
 

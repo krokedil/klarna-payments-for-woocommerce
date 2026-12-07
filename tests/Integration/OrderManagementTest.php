@@ -656,6 +656,7 @@ class OrderManagementTest extends IntegrationTestCase {
 
 	public function test_a_line_change_through_the_rest_api_updates_the_klarna_order(): void {
 		$order = $this->haveOrderFor( 'update' );
+		$this->willRetrieveKlarnaOrder();
 		$this->willSucceed( 'update' );
 
 		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
@@ -720,9 +721,49 @@ class OrderManagementTest extends IntegrationTestCase {
 		];
 	}
 
+	/**
+	 * A capture or cancellation made in the Merchant Portal or by an ERP leaves no trace in WooCommerce.
+	 *
+	 * @dataProvider provide_klarna_orders_changed_outside_woocommerce
+	 */
+	public function test_a_rest_line_change_is_refused_when_klarna_has_moved_on( string $klarna_status, string $error_code ): void {
+		$order = $this->haveOrderFor( 'update' );
+		$total = $this->reload( $order )->get_total();
+		$this->willRetrieveKlarnaOrder( [ 'status' => $klarna_status ] );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $error_code, $response->get_data()['code'] );
+		$this->assertSame( $total, $this->reload( $order )->get_total(), 'The WooCommerce order must be left as it was.' );
+		$this->assertKlarnaRequestCount( 1, '', 'Only the lookup; nothing may be sent to Klarna.' );
+	}
+
+	/** @return array<string, array{0: string, 1: string}> */
+	public function provide_klarna_orders_changed_outside_woocommerce(): array {
+		return [
+			'captured at klarna'           => [ 'CAPTURED', 'klarna_order_already_captured' ],
+			'partially captured at klarna' => [ 'PART_CAPTURED', 'klarna_order_already_captured' ],
+			'cancelled at klarna'          => [ 'CANCELLED', 'klarna_order_cancelled' ],
+		];
+	}
+
+	public function test_a_rest_line_change_is_not_blocked_when_klarna_cannot_be_reached_before_saving(): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->willFailToRetrieveKlarnaOrder();
+		$this->willSucceed( 'update' );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'updated', $response->get_headers()['X-Klarna-Order-Sync'] ?? null, 'The update after saving looks the order up again.' );
+		$this->assertKlarnaRequestCount( 1, '/authorization' );
+	}
+
 	public function test_a_rest_line_change_may_put_the_order_on_hold_in_the_same_request(): void {
 		$order = $this->haveOrderFor( 'update' );
 		$this->applyGuard( $order, 'processing' );
+		$this->willRetrieveKlarnaOrder();
 		$this->willSucceed( 'update' );
 
 		$response = $this->putOrder( $order, [ 'status' => 'on-hold', 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
@@ -762,6 +803,7 @@ class OrderManagementTest extends IntegrationTestCase {
 
 	public function test_klarna_rejecting_a_rest_line_change_is_reported_to_the_client(): void {
 		$order = $this->haveOrderFor( 'update' );
+		$this->willRetrieveKlarnaOrder();
 		$this->willRetrieveKlarnaOrder();
 		$this->willRejectWith( '/authorization', 'Amount exceeds the authorized amount' );
 

@@ -1,4 +1,4 @@
 Type: Feature
 Needs Documentation: yes
 
-Order line changes made through the WooCommerce REST API are now sent to Klarna. A change the Klarna order cannot take, because of the order status or because it is already captured, is refused with an error before WooCommerce saves it, and the response says whether the Klarna order was updated.
+Order line changes made through the WooCommerce REST API are now sent to Klarna. The change is refused with an error before WooCommerce saves it when the order status does not allow it or the Klarna order is already captured or cancelled. If Klarna rejects the update itself, the response headers and an order note say so.
