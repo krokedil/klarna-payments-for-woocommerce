@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: yes
+
+Removed the "Combine payment methods" setting at Klarna's request. Klarna is now always shown as one payment method per Klarna payment category, also in stores that had the setting enabled.

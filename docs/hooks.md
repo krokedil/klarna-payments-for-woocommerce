@@ -914,20 +914,6 @@ Source: [./includes/kp-functions.php](../includes/kp-functions.php), [line 348](
 
 
 ---
-### `wc_klarna_payments_combined_payment_method_title`
-
-*Filters the title of the combined Klarna payment method displayed in the checkout.*
-
-**Arguments**
-
-Argument | Type | Description
--------- | ---- | -----------
-`$title` | `string` | The combined Klarna payment method title.
-
-Source: [./includes/kp-functions.php](../includes/kp-functions.php), [line 740](../includes/kp-functions.php#L740-L745)
-
-
----
 ### `klarna_get_customer_type`
 
 *Filters the customer type used for Klarna Payments.*
