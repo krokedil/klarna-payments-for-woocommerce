@@ -24,4 +24,13 @@ class KP_Update_Session extends KP_Requests_Post {
 		$session_id           = $this->arguments['session_id'];
 		$this->endpoint       = "payments/v1/sessions/{$session_id}";
 	}
+
+	/**
+	 * The session body, with the authorization callback URL carrying the session's secret.
+	 *
+	 * @return array
+	 */
+	protected function get_body() {
+		return $this->add_callback_secret( parent::get_body() );
+	}
 }

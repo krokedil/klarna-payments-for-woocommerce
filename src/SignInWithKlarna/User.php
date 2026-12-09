@@ -170,12 +170,9 @@ class User {
 			return new WP_Error( 'siwk_privileged_account', __( 'This account must be signed in with your username and password.', 'klarna-payments-for-woocommerce' ) );
 		}
 
-		// Add the retrieved user ID to the userdata so that Woo knows which user to update.
-		$userdata['ID'] = $user->ID;
-
 		// Since we only receive the billing address from Klarna, we use it as the shipping address too. However, if these fields are already set in the existing user's metadata, and are non-empty, we don't want to overwrite them.
-		$userdata['meta_input'] = array_filter(
-			$userdata['meta_input'],
+		$address_meta = array_filter(
+			$userdata['meta_input'] ?? array(),
 			function ( $key ) use ( $user ) {
 				$is_shipping = strpos( $key, 'shipping_' ) === 0;
 				if ( $is_shipping && ! empty( get_user_meta( $user->ID, $key, true ) ) ) {
@@ -187,10 +184,20 @@ class User {
 			ARRAY_FILTER_USE_KEY
 		);
 
-		$user_id = wp_update_user( $userdata );
+		// Only the address details are updated. The account's password, role, name and other settings stay as they are.
+		$user_id = wp_update_user(
+			array(
+				'ID'         => $user->ID,
+				'meta_input' => $address_meta,
+			)
+		);
 		if ( is_wp_error( $user_id ) ) {
 			return $user_id;
 		}
+
+		// Keep the shape the merge action has always received.
+		$userdata['ID']         = $user->ID;
+		$userdata['meta_input'] = $address_meta;
 
 		/**
 		 * Triggers after Klarna user data has been merged into an existing WooCommerce user.

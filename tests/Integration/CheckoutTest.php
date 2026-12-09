@@ -11,6 +11,8 @@ use Tests\Support\IntegrationTestCase;
  * only the browser's round trip through the hosted payment page is E2E's.
  *
  * @covers \WC_Gateway_Klarna_Payments::process_payment
+ * @covers \WC_Gateway_Klarna_Payments::override_kp_payment_option
+ * @covers ::kp_is_combined_payment_methods_enabled
  */
 class CheckoutTest extends IntegrationTestCase {
 
@@ -40,6 +42,7 @@ class CheckoutTest extends IntegrationTestCase {
 		$this->assertSame( $expected_meta['_wc_klarna_environment'], $reloaded->get_meta( '_wc_klarna_environment' ) );
 		$this->assertSame( $expected_meta['_wc_klarna_country'], $reloaded->get_meta( '_wc_klarna_country' ) );
 		$this->assertSame( $expected_meta['_kp_session_id'], $reloaded->get_meta( '_kp_session_id' ) );
+		$this->assertSame( $this->callbackSecretOf( $fork, $reloaded ), $reloaded->get_meta( \KP_Callbacks::SECRET_META ), 'The order keeps the secret of the session Klarna will call back for.' );
 
 		switch ( $fork ) {
 			case 'shortcode':
@@ -264,6 +267,49 @@ class CheckoutTest extends IntegrationTestCase {
 				$args
 			)
 		);
+	}
+
+	/** The secret stored with the session the fork paid with. Express checkout sessions have no callback URL. */
+	private function callbackSecretOf( string $fork, \WC_Order $order ): string {
+		$stored = 'blocks' === $fork ? $order->get_meta( '_kp_session_data' ) : WC()->session->get( 'kp_session_data' );
+
+		if ( 'kec' === $fork ) {
+			return '';
+		}
+
+		$secret = (string) ( json_decode( (string) $stored, true )['callback_secret'] ?? '' );
+		$this->assertNotSame( '', $secret, 'Fixture failed to store a secret with the session.' );
+
+		return $secret;
+	}
+
+	/** The removed "Combine payment methods" setting stays ignored when a store still has it saved. */
+	public function test_a_store_that_combined_payment_methods_gets_one_method_per_category(): void {
+		$gateway = $this->gateway( [ 'combine_payment_methods' => 'yes' ] );
+		$this->simulateCheckoutPage();
+		$this->haveCartWith( [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ] );
+		$this->willCreateSession(
+			[
+				'payment_method_categories' => [
+					[ 'identifier' => 'pay_later', 'name' => 'Pay later' ],
+					[ 'identifier' => 'pay_over_time', 'name' => 'Pay over time' ],
+				],
+			]
+		);
+		KP_WC()->session->get_session();
+		// Overrides the test site's mu-plugin, which narrows the categories to pay_later.
+		add_filter( 'wc_klarna_payments_available_payment_categories', fn() => KP_WC()->session->get_klarna_payment_method_categories(), PHP_INT_MAX );
+
+		ob_start();
+		wc_get_template( 'checkout/payment-method.php', [ 'gateway' => $gateway ] );
+		preg_match_all( '/name="payment_method" value="([^"]+)"/', (string) ob_get_clean(), $radios );
+		// The template renames the shared gateway object per category, which outlives this test.
+		$this->reloadPaymentGateways();
+
+		$this->assertSame( [ 'klarna_payments_pay_later', 'klarna_payments_pay_over_time' ], $radios[1], 'The saved option must not collapse Klarna into one method.' );
+
+		$this->setExpectedDeprecated( 'kp_is_combined_payment_methods_enabled' );
+		$this->assertFalse( kp_is_combined_payment_methods_enabled() );
 	}
 
 	private function arrangeFork( string $fork ): void {

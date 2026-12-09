@@ -103,4 +103,22 @@ abstract class KP_Requests_Post extends KP_Requests {
 			$order_id
 		);
 	}
+
+	/**
+	 * Add the secret of the current Klarna session to the authorization callback URL.
+	 *
+	 * @param array $body The request body.
+	 * @return array
+	 */
+	protected function add_callback_secret( $body ) {
+		$secret = KP_WC()->session->get_callback_secret();
+
+		if ( empty( $secret ) || empty( $body['merchant_urls']['authorization'] ) ) {
+			return $body;
+		}
+
+		$body['merchant_urls']['authorization'] = add_query_arg( KP_Callbacks::SECRET_PARAM, $secret, $body['merchant_urls']['authorization'] );
+
+		return $body;
+	}
 }
