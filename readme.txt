@@ -3,11 +3,11 @@ Contributors: klarna, krokedil, automattic
 Tags: woocommerce, klarna, ecommerce, e-commerce
 Donate link: https://klarna.com
 Requires at least: 6.7
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 5.6.0
 WC tested up to: 11.3.1
-Stable tag: 4.14.1
+Stable tag: 4.14.2
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -69,6 +69,14 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 2. Express checkout
 
 == Changelog ==
+= 2026-12-09    - version 4.14.2 =
+* Tweak         - Klarna Express Checkout (one step) now locks the order while Klarna confirms the payment, and puts the order on hold instead of completing it if the order total does not match the amount Klarna authorized.
+* Tweak         - The payment authorization callback from Klarna now carries a secret that belongs to the Klarna session, and a callback without it is refused. Repeated callbacks are limited per Klarna session, so the endpoint can no longer be used to queue background jobs and requests to Klarna in volume.
+* Tweak         - The key that verifies Klarna Express Checkout notifications is now masked in the log, like other credentials.
+* Tweak         - Klarna Express Checkout (two step) no longer sends an order that is already paid to Klarna a second time, so the link to the original Klarna order is kept for capture and refund.
+* Tweak         - When a customer with an existing store account signs in with Klarna for the first time, only their address details are updated. Their password, role and other account settings are kept.
+* Tweak         - Removed the "Combine payment methods" setting at Klarna's request. Klarna is now always shown as one payment method per Klarna payment category. Stores that had the setting enabled switch back automatically when they update.
+
 = 2026-12-02    - version 4.14.1 =
 * Tweak         - The Sign in with Klarna settings now link to the documented siwk_scope filter instead of an outdated external page, and note that every additional scope must be enabled for the client in the Klarna Merchant Portal.
 * Tweak         - Order management errors are now logged when Klarna cannot be reached, and the order note includes the reason.

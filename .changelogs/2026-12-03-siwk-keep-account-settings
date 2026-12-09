@@ -1,4 +1,0 @@
-Type: Tweak
-Needs Documentation: no
-
-When a customer with an existing store account signs in with Klarna for the first time, only their address details are updated. Their password, role and other account settings are kept.

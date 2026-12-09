@@ -50,7 +50,7 @@ Source: [./classes/class-kp-api.php](../classes/class-kp-api.php), [line 113](..
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#when-klarna-sends-a-push-notification)
 
-Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 536](../classes/class-wc-gateway-klarna-payments.php#L536-L541)
+Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 547](../classes/class-wc-gateway-klarna-payments.php#L547-L552)
 
 
 ---
@@ -222,7 +222,7 @@ Argument | Type | Description
 `$state` | `string` | The payment state reported by Klarna.
 `$payload` | `array` | The payload data from Klarna.
 
-Source: [./src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php), [line 90](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php#L90-L99)
+Source: [./src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php), [line 99](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php#L99-L108)
 
 
 ---
@@ -258,7 +258,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#when-a-klarna-payment-is-pending-review)
 
-Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 61](../src/ExpressCheckout/KECOneStepIntegration.php#L61-L68)
+Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 66](../src/ExpressCheckout/KECOneStepIntegration.php#L66-L73)
 
 
 ---
@@ -276,7 +276,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#when-a-klarna-payment-is-pending-review)
 
-Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 70](../src/ExpressCheckout/KECOneStepIntegration.php#L70-L77)
+Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 75](../src/ExpressCheckout/KECOneStepIntegration.php#L75-L82)
 
 
 ---
@@ -297,7 +297,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#after-a-kec-payment-expires-or-is-cancelled)
 
-Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 104](../src/ExpressCheckout/KECOneStepIntegration.php#L104-L114)
+Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout/KECOneStepIntegration.php), [line 171](../src/ExpressCheckout/KECOneStepIntegration.php#L171-L181)
 
 
 ---
@@ -306,7 +306,7 @@ Source: [./src/ExpressCheckout/KECOneStepIntegration.php](../src/ExpressCheckout
 *Triggers when the Klarna on-site messaging shortcode is rendered on the frontend.*
 
 
-Source: [./src/OnsiteMessaging/Shortcode.php](../src/OnsiteMessaging/Shortcode.php), [line 27](../src/OnsiteMessaging/Shortcode.php#L27-L30)
+Source: [./src/OnsiteMessaging/Shortcode.php](../src/OnsiteMessaging/Shortcode.php), [line 39](../src/OnsiteMessaging/Shortcode.php#L39-L42)
 
 
 ---
@@ -395,7 +395,7 @@ Argument | Type | Description
 `$user_id` | `int` | The ID of the merged user.
 `$userdata` | `array` | The user data from Klarna used to update the user.
 
-Source: [./src/SignInWithKlarna/User.php](../src/SignInWithKlarna/User.php), [line 195](../src/SignInWithKlarna/User.php#L195-L201)
+Source: [./src/SignInWithKlarna/User.php](../src/SignInWithKlarna/User.php), [line 202](../src/SignInWithKlarna/User.php#L202-L208)
 
 
 ---
@@ -433,7 +433,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-klarna-payments-settings-fields)
 
-Source: [./classes/admin/class-kp-form-fields.php](../classes/admin/class-kp-form-fields.php), [line 621](../classes/admin/class-kp-form-fields.php#L621-L629)
+Source: [./classes/admin/class-kp-form-fields.php](../classes/admin/class-kp-form-fields.php), [line 612](../classes/admin/class-kp-form-fields.php#L612-L620)
 
 
 ---
@@ -612,7 +612,7 @@ Argument | Type | Description
 `$seconds` | `int` | The throttle window. Defaults to 120, matching the delay on the queued job.
 `$session_id` | `string` | The Klarna session the callback refers to.
 
-Source: [./classes/class-kp-callbacks.php](../classes/class-kp-callbacks.php), [line 70](../classes/class-kp-callbacks.php#L70-L76)
+Source: [./classes/class-kp-callbacks.php](../classes/class-kp-callbacks.php), [line 90](../classes/class-kp-callbacks.php#L90-L96)
 
 
 ---
@@ -631,7 +631,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#disable-klarna-payments-for-subscriptions)
 
-Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 83](../classes/class-wc-gateway-klarna-payments.php#L83-L107)
+Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 74](../classes/class-wc-gateway-klarna-payments.php#L74-L98)
 
 
 ---
@@ -651,7 +651,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#handle-klarna-refunds-with-custom-code)
 
-Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 555](../classes/class-wc-gateway-klarna-payments.php#L555-L564)
+Source: [./classes/class-wc-gateway-klarna-payments.php](../classes/class-wc-gateway-klarna-payments.php), [line 566](../classes/class-wc-gateway-klarna-payments.php#L566-L575)
 
 
 ---
@@ -773,7 +773,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#change-the-base-region-for-api-requests)
 
-Source: [./classes/requests/class-kp-requests.php](../classes/requests/class-kp-requests.php), [line 143](../classes/requests/class-kp-requests.php#L143-L149)
+Source: [./classes/requests/class-kp-requests.php](../classes/requests/class-kp-requests.php), [line 132](../classes/requests/class-kp-requests.php#L132-L138)
 
 
 ---
@@ -927,7 +927,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-klarna-customer-type-b2cb2b)
 
-Source: [./includes/kp-functions.php](../includes/kp-functions.php), [line 782](../includes/kp-functions.php#L782-L788)
+Source: [./includes/kp-functions.php](../includes/kp-functions.php), [line 765](../includes/kp-functions.php#L765-L771)
 
 
 ---
@@ -944,7 +944,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#change-the-label-on-the-woocommerce-pay-button)
 
-Source: [./klarna-payments-for-woocommerce.php](../klarna-payments-for-woocommerce.php), [line 655](../klarna-payments-for-woocommerce.php#L655-L661)
+Source: [./klarna-payments-for-woocommerce.php](../klarna-payments-for-woocommerce.php), [line 657](../klarna-payments-for-woocommerce.php#L657-L663)
 
 
 ---
@@ -961,7 +961,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#change-the-label-on-the-woocommerce-pay-button)
 
-Source: [./klarna-payments-for-woocommerce.php](../klarna-payments-for-woocommerce.php), [line 665](../klarna-payments-for-woocommerce.php#L665-L671)
+Source: [./klarna-payments-for-woocommerce.php](../klarna-payments-for-woocommerce.php), [line 667](../klarna-payments-for-woocommerce.php#L667-L673)
 
 
 ---
@@ -1009,6 +1009,22 @@ Source: [./src/ExpressCheckout/Api/Notifications/Handler.php](../src/ExpressChec
 
 
 ---
+### `kec_order_amount_matches`
+
+*Filters whether the order total matches the amount Klarna authorized for a completed Klarna Express Checkout payment.*
+
+**Arguments**
+
+Argument | Type | Description
+-------- | ---- | -----------
+`$matches` | `bool` | Whether the order total and currency match the authorized amount and currency.
+`$order` | `\WC_Order` | The WooCommerce order object.
+`$payload` | `array` | The payload data from Klarna.
+
+Source: [./src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php), [line 143](../src/ExpressCheckout/Api/Notifications/PaymentStateCompleted.php#L143-L150)
+
+
+---
 ### `kec_one_step_default_redirect_url`
 
 *Filters the fallback redirect URL used when the order redirect URL is not set in time.*
@@ -1021,7 +1037,7 @@ Argument | Type | Description
 `$order` | `\WC_Order` | The WooCommerce order.
 `$kec_unique_id` | `string` | The KEC unique ID.
 
-Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 364](../src/ExpressCheckout/OneStepCheckout.php#L364-L371)
+Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 403](../src/ExpressCheckout/OneStepCheckout.php#L403-L410)
 
 
 ---
@@ -1035,7 +1051,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$max_attempts` | `int` | The maximum number of polling attempts. Default 20.
 
-Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 380](../src/ExpressCheckout/OneStepCheckout.php#L380-L385)
+Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 419](../src/ExpressCheckout/OneStepCheckout.php#L419-L424)
 
 
 ---
@@ -1049,7 +1065,22 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$sleep_time` | `int` | The wait time between attempts, in microseconds. Default 500000.
 
-Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 396](../src/ExpressCheckout/OneStepCheckout.php#L396-L401)
+Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 435](../src/ExpressCheckout/OneStepCheckout.php#L435-L440)
+
+
+---
+### `kp_cart_line_item_sku`
+
+*Get the reference for a cart line, the same way the KP flow builds it.*
+
+**Arguments**
+
+Argument | Type | Description
+-------- | ---- | -----------
+`$product` | `\WC_Product` | The product in the cart item.
+`$cart_item` | `array` | The WooCommerce cart item.
+
+Source: [./src/ExpressCheckout/OneStepCheckout.php](../src/ExpressCheckout/OneStepCheckout.php), [line 654](../src/ExpressCheckout/OneStepCheckout.php#L654-L666)
 
 
 ---
@@ -1063,7 +1094,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$data_client_id` | `string` | The Klarna data client ID.
 
-Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 142](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L142-L147)
+Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 148](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L148-L153)
 
 
 ---
@@ -1077,7 +1108,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$show_everywhere` | `bool` | Whether to enqueue the scripts on all pages. Default false.
 
-Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 164](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L164-L169)
+Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 177](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L177-L182)
 
 
 ---
@@ -1091,7 +1122,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$region` | `string` | The library region. One of 'eu-library', 'na-library' or 'oc-library'.
 
-Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 186](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L186-L191)
+Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 199](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L199-L204)
 
 
 ---
@@ -1105,7 +1136,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$client_id` | `string` | The Klarna data client ID.
 
-Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 192](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L192-L197)
+Source: [./src/OnsiteMessaging/KlarnaOnsiteMessaging.php](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php), [line 205](../src/OnsiteMessaging/KlarnaOnsiteMessaging.php#L205-L210)
 
 
 ---
@@ -1176,7 +1207,7 @@ Argument | Type | Description
 `$hide` | `bool` | Whether to hide the placement. Default false.
 `$purchase_amount` | `int` | The purchase amount, in minor units, used for the placement.
 
-Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 88](../src/OnsiteMessaging/Utility.php#L88-L94)
+Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 89](../src/OnsiteMessaging/Utility.php#L89-L95)
 
 
 ---
@@ -1190,7 +1221,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$locale` | `string\|false` | The resolved locale, or false when no locale could be determined for the currency.
 
-Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 297](../src/OnsiteMessaging/Utility.php#L297-L302)
+Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 298](../src/OnsiteMessaging/Utility.php#L298-L303)
 
 
 ---
@@ -1204,7 +1235,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$default_locale` | `string` | The default EUR locale. Default 'en-DE'.
 
-Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 316](../src/OnsiteMessaging/Utility.php#L316-L321)
+Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 317](../src/OnsiteMessaging/Utility.php#L317-L322)
 
 
 ---
@@ -1218,7 +1249,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$force` | `bool` | Whether to force the default EUR locale. Default false.
 
-Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 323](../src/OnsiteMessaging/Utility.php#L323-L328)
+Source: [./src/OnsiteMessaging/Utility.php](../src/OnsiteMessaging/Utility.php), [line 324](../src/OnsiteMessaging/Utility.php#L324-L329)
 
 
 ---
@@ -1235,7 +1266,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-order-statuses-that-allow-klarna-order-updates)
 
-Source: [./src/OrderManagement.php](../src/OrderManagement.php), [line 354](../src/OrderManagement.php#L354-L360)
+Source: [./src/OrderManagement.php](../src/OrderManagement.php), [line 367](../src/OrderManagement.php#L367-L373)
 
 
 ---
@@ -1252,7 +1283,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#inspect-the-return-fees-applied-to-a-klarna-refund)
 
-Source: [./src/OrderManagement.php](../src/OrderManagement.php), [line 655](../src/OrderManagement.php#L655-L661)
+Source: [./src/OrderManagement.php](../src/OrderManagement.php), [line 745](../src/OrderManagement.php#L745-L751)
 
 
 ---
@@ -1356,7 +1387,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-klarna-order-capture-request)
 
-Source: [./src/OrderManagement/Request/Post/RequestPostCapture.php](../src/OrderManagement/Request/Post/RequestPostCapture.php), [line 69](../src/OrderManagement/Request/Post/RequestPostCapture.php#L69-L76)
+Source: [./src/OrderManagement/Request/Post/RequestPostCapture.php](../src/OrderManagement/Request/Post/RequestPostCapture.php), [line 76](../src/OrderManagement/Request/Post/RequestPostCapture.php#L76-L83)
 
 
 ---
@@ -1409,7 +1440,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#change-the-base-region-for-api-requests)
 
-Source: [./src/OrderManagement/Request/Request.php](../src/OrderManagement/Request/Request.php), [line 135](../src/OrderManagement/Request/Request.php#L135-L141)
+Source: [./src/OrderManagement/Request/Request.php](../src/OrderManagement/Request/Request.php), [line 136](../src/OrderManagement/Request/Request.php#L136-L142)
 
 
 ---
@@ -1426,7 +1457,7 @@ Argument | Type | Description
 Examples: 
 - [#1](https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-order-management-request-timeout)
 
-Source: [./src/OrderManagement/Request/Request.php](../src/OrderManagement/Request/Request.php), [line 329](../src/OrderManagement/Request/Request.php#L329-L335)
+Source: [./src/OrderManagement/Request/Request.php](../src/OrderManagement/Request/Request.php), [line 335](../src/OrderManagement/Request/Request.php#L335-L341)
 
 
 ---
@@ -1621,7 +1652,7 @@ Argument | Type | Description
 -------- | ---- | -----------
 `$userdata` | `array` | The user data, including login, email and billing/shipping meta.
 
-Source: [./src/SignInWithKlarna/User.php](../src/SignInWithKlarna/User.php), [line 289](../src/SignInWithKlarna/User.php#L289-L294)
+Source: [./src/SignInWithKlarna/User.php](../src/SignInWithKlarna/User.php), [line 296](../src/SignInWithKlarna/User.php#L296-L301)
 
 
 ---
