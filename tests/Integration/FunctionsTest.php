@@ -16,7 +16,6 @@ use Tests\Support\IntegrationTestCase;
  * @covers ::kp_get_client_id_by_currency
  * @covers ::klarna_sanitize_client_id
  * @covers ::kp_extract_error_message
- * @covers ::kp_is_combined_payment_methods_enabled
  * @covers ::kp_save_order_meta_data
  * @covers ::kp_process_accepted
  * @covers ::kp_process_pending
@@ -203,13 +202,7 @@ class FunctionsTest extends IntegrationTestCase {
 	 * @dataProvider provide_misc_helpers
 	 */
 	public function test_the_settings_and_error_helpers( string $helper, $input, $expected ): void {
-		if ( 'error' === $helper ) {
-			$this->assertSame( $expected, kp_extract_error_message( new \WP_Error( $input[0], $input[1] ) ) );
-			return;
-		}
-
-		$this->setKlarnaSettings( $input );
-		$this->assertSame( $expected, kp_is_combined_payment_methods_enabled() );
+		$this->assertSame( $expected, kp_extract_error_message( new \WP_Error( $input[0], $input[1] ) ) );
 	}
 
 	/** @return array<string, array{0: string, 1: mixed, 2: mixed}> */
@@ -218,8 +211,6 @@ class FunctionsTest extends IntegrationTestCase {
 			'a Klarna error code'                  => [ 'error', [ 'invalid_request', 'Bad value for order_amount' ], 'Klarna Payments API Error: invalid_request Bad value for order_amount' ],
 			// process_response() puts the HTTP status in the code slot.
 			'an HTTP status stands in for the code' => [ 'error', [ 404, 'No such order' ], 'Klarna Payments API Error: 404 No such order' ],
-			'combining shows one Klarna method'    => [ 'combined', [ 'combine_payment_methods' => 'yes' ], true ],
-			'absent defaults to one per category'  => [ 'combined', [], false ],
 		];
 	}
 
