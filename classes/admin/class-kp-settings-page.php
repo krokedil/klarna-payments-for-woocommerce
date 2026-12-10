@@ -11,6 +11,8 @@ use Krokedil\Klarna\PluginFeatures;
 defined( 'ABSPATH' ) || exit;
 
 use KrokedilKlarnaPaymentsDeps\Krokedil\SettingsPage\SettingsPage;
+use KrokedilKlarnaPaymentsDeps\Krokedil\SettingsPage\SetupChecks\Checks as SetupChecks;
+use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 
 /**
  * KP_Settings_Page.
@@ -43,6 +45,47 @@ class KP_Settings_Page {
 
 		// Preload the fonts before the settings page is loaded.
 		add_action( 'admin_head', array( $this, 'preload_fonts' ) );
+
+		add_action( 'admin_init', array( $this, 'register_setup_checks' ) );
+	}
+
+	/**
+	 * Register the store setup checks. Done early so they are also in the WooCommerce system report.
+	 *
+	 * @return void
+	 */
+	public function register_setup_checks() {
+		SettingsPage::get_instance()
+			->set_plugin_name( 'Klarna' )
+			->add_setup_checks(
+				'klarna_payments',
+				array(
+					SetupChecks::credentials(
+						function () {
+							return ! empty( ApiCredentialsUtility::get_serviceable_markets() );
+						}
+					),
+					SetupChecks::terms_page(),
+					SetupChecks::https(),
+					SetupChecks::price_decimals( 2 ),
+					SetupChecks::enabled(),
+					SetupChecks::test_mode_off(),
+				),
+				array(
+					// Resolved when the checks run, so the gateways are not loaded on every admin request.
+					'owner'   => function () {
+						$gateways = WC()->payment_gateways()->payment_gateways();
+
+						return $gateways['klarna_payments'] ?? null;
+					},
+					// Decides if the admin notice shows. Read from the option to not load the gateways for it.
+					'enabled' => function () {
+						$settings = get_option( 'woocommerce_klarna_payments_settings', array() );
+
+						return 'yes' === ( $settings['enabled'] ?? 'no' );
+					},
+				)
+			);
 	}
 
 	/**
