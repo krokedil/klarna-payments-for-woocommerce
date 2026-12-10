@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: yes
+
+The "Export order for support" button in the Klarna order management box now sits directly under Scheduled actions, instead of below the Advanced section.
