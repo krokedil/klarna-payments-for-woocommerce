@@ -290,8 +290,9 @@ class OrderManagementTest extends IntegrationTestCase {
 			'cancel, fully captured'        => [ 'cancel', [ 'status' => 'CAPTURED' ], 'already_captured', 'The Klarna order cannot be cancelled due to it already being captured.' ],
 			'cancel, partially captured'    => [ 'cancel', [ 'status' => 'PART_CAPTURED' ], 'already_captured', 'The Klarna order cannot be cancelled due to it already being captured.' ],
 			'cancel, already cancelled'     => [ 'cancel', [ 'status' => 'CANCELLED' ], 'already_cancelled', 'Klarna order has already been cancelled.' ],
-			'update, cancelled at klarna'   => [ 'update', [ 'status' => 'CANCELLED' ], true, null ],
-			'update, fully captured'        => [ 'update', [ 'status' => 'CAPTURED' ], true, null ],
+			'update, cancelled at klarna'   => [ 'update', [ 'status' => 'CANCELLED' ], 'klarna_order_not_editable', 'Klarna order lines were not updated because the Klarna order status is CANCELLED.' ],
+			'update, fully captured'        => [ 'update', [ 'status' => 'CAPTURED' ], 'klarna_order_not_editable', 'Klarna order lines were not updated because the Klarna order status is CAPTURED.' ],
+			'update, partially captured'    => [ 'update', [ 'status' => 'PART_CAPTURED' ], 'klarna_order_not_editable', 'Klarna order lines were not updated because the Klarna order status is PART_CAPTURED.' ],
 			'refund, never captured'        => [ 'refund', [ 'status' => 'AUTHORIZED' ], 'not_captured', 'Klarna order has not been captured and cannot be refunded.' ],
 			'refund, cancelled'             => [ 'refund', [ 'status' => 'CANCELLED' ], 'not_captured', 'Klarna order has not been captured and cannot be refunded.' ],
 			'refund, expired'               => [ 'refund', [ 'status' => 'EXPIRED' ], 'not_captured', 'Klarna order has not been captured and cannot be refunded.' ],
@@ -651,6 +652,191 @@ class OrderManagementTest extends IntegrationTestCase {
 				wc_price( 62.50, [ 'currency' => 'EUR' ] )
 			)
 		);
+	}
+
+	public function test_a_line_change_through_the_rest_api_updates_the_klarna_order(): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->willRetrieveKlarnaOrder();
+		$this->willSucceed( 'update' );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'updated', $response->get_headers()['X-Klarna-Order-Sync'] ?? null );
+		$this->assertKlarnaRequestCount( 1, '/authorization', 'One PATCH per request, the order note it saves must not trigger another.' );
+		$this->assertEquals(
+			(int) round( (float) $this->reload( $order )->get_total() * 100 ),
+			$this->klarnaRequestTo( '/authorization' )['json']['order_amount'],
+			'Klarna gets the total WooCommerce saved.'
+		);
+		$this->assertOrderHasNote( $order, 'Klarna order updated.' );
+	}
+
+	/**
+	 * @dataProvider provide_rest_updates_without_line_changes
+	 */
+	public function test_a_rest_update_without_line_changes_leaves_klarna_alone( array $body ): void {
+		$order = $this->haveOrderFor( 'update' );
+
+		$response = $this->putOrder( $order, $body );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayNotHasKey( 'X-Klarna-Order-Sync', $response->get_headers() );
+		$this->assertNoKlarnaRequests();
+	}
+
+	/** @return array<string, array{0: array}> */
+	public function provide_rest_updates_without_line_changes(): array {
+		return [
+			'meta data only'  => [ [ 'meta_data' => [ [ 'key' => 'erp_reference', 'value' => 'ERP-1' ] ] ] ],
+			'status only'     => [ [ 'status' => 'processing' ] ],
+			'customer note'   => [ [ 'customer_note' => 'Leave at the door' ] ],
+		];
+	}
+
+	/**
+	 * Woo has not saved anything yet, so a refusal keeps both orders in step.
+	 *
+	 * @dataProvider provide_rest_line_changes_klarna_cannot_take
+	 */
+	public function test_a_rest_line_change_klarna_cannot_take_is_refused_before_saving( string $guard, array $body, string $error_code ): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->applyGuard( $order, $guard );
+		$total = $this->reload( $order )->get_total();
+
+		$response = $this->putOrder( $order, array_merge( [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ], $body ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $error_code, $response->get_data()['code'] );
+		$this->assertSame( $total, $this->reload( $order )->get_total(), 'The WooCommerce order must be left as it was.' );
+		$this->assertNoKlarnaRequests();
+	}
+
+	/** @return array<string, array{0: string, 1: array, 2: string}> */
+	public function provide_rest_line_changes_klarna_cannot_take(): array {
+		return [
+			'order is processing'              => [ 'processing', [], 'klarna_order_not_editable_status' ],
+			'moving the order to completed'    => [ 'none', [ 'status' => 'completed' ], 'klarna_order_not_editable_status' ],
+			'klarna order is already captured' => [ 'captured', [], 'klarna_order_already_captured' ],
+		];
+	}
+
+	/**
+	 * A capture or cancellation made in the Merchant Portal or by an ERP leaves no trace in WooCommerce.
+	 *
+	 * @dataProvider provide_klarna_orders_changed_outside_woocommerce
+	 */
+	public function test_a_rest_line_change_is_refused_when_klarna_has_moved_on( string $klarna_status, string $error_code ): void {
+		$order = $this->haveOrderFor( 'update' );
+		$total = $this->reload( $order )->get_total();
+		$this->willRetrieveKlarnaOrder( [ 'status' => $klarna_status ] );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $error_code, $response->get_data()['code'] );
+		$this->assertSame( $total, $this->reload( $order )->get_total(), 'The WooCommerce order must be left as it was.' );
+		$this->assertKlarnaRequestCount( 1, '', 'Only the lookup; nothing may be sent to Klarna.' );
+	}
+
+	/** @return array<string, array{0: string, 1: string}> */
+	public function provide_klarna_orders_changed_outside_woocommerce(): array {
+		return [
+			'captured at klarna'           => [ 'CAPTURED', 'klarna_order_already_captured' ],
+			'partially captured at klarna' => [ 'PART_CAPTURED', 'klarna_order_already_captured' ],
+			'cancelled at klarna'          => [ 'CANCELLED', 'klarna_order_cancelled' ],
+		];
+	}
+
+	public function test_a_rest_line_change_is_not_blocked_when_klarna_cannot_be_reached_before_saving(): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->willFailToRetrieveKlarnaOrder();
+		$this->willSucceed( 'update' );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'updated', $response->get_headers()['X-Klarna-Order-Sync'] ?? null, 'The update after saving looks the order up again.' );
+		$this->assertKlarnaRequestCount( 1, '/authorization' );
+	}
+
+	public function test_a_rest_line_change_may_put_the_order_on_hold_in_the_same_request(): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->applyGuard( $order, 'processing' );
+		$this->willRetrieveKlarnaOrder();
+		$this->willSucceed( 'update' );
+
+		$response = $this->putOrder( $order, [ 'status' => 'on-hold', 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertKlarnaRequestCount( 1, '/authorization' );
+	}
+
+	/**
+	 * @dataProvider provide_orders_not_synced_to_klarna
+	 */
+	public function test_a_rest_line_change_on_an_order_klarna_does_not_manage_is_saved_as_usual( string $guard ): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->applyGuard( $order, 'processing' );
+		$this->applyGuard( $order, $guard );
+
+		if ( 'auto-update-off' === $guard ) {
+			$this->setKlarnaSettings( array_merge( get_option( self::KP_SETTINGS_OPTION ), [ 'kom_auto_update' => 'no' ] ) );
+		}
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayNotHasKey( 'X-Klarna-Order-Sync', $response->get_headers() );
+		$this->assertNoKlarnaRequests();
+	}
+
+	/** @return array<string, array{0: string}> */
+	public function provide_orders_not_synced_to_klarna(): array {
+		return [
+			'another gateway'       => [ 'other-gateway' ],
+			'disconnected'          => [ 'disconnected' ],
+			'automatic update off'  => [ 'auto-update-off' ],
+			'unpaid'                => [ 'unpaid' ],
+		];
+	}
+
+	public function test_klarna_rejecting_a_rest_line_change_is_reported_to_the_client(): void {
+		$order = $this->haveOrderFor( 'update' );
+		$this->willRetrieveKlarnaOrder();
+		$this->willRetrieveKlarnaOrder();
+		$this->willRejectWith( '/authorization', 'Amount exceeds the authorized amount' );
+
+		$response = $this->putOrder( $order, [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+		$headers  = $response->get_headers();
+
+		$this->assertSame( 200, $response->get_status(), 'WooCommerce has already saved the change.' );
+		$this->assertSame( 'failed', $headers['X-Klarna-Order-Sync'] ?? null );
+		$this->assertSame( 'Amount exceeds the authorized amount', $headers['X-Klarna-Order-Sync-Error'] ?? null );
+		$this->assertOrderHasNote( $order, 'Could not update Klarna order lines: Amount exceeds the authorized amount.' );
+	}
+
+	/** Sends the body to the orders endpoint as a shop manager's ERP would. */
+	private function putOrder( \WC_Order $order, array $body ): \WP_REST_Response {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$request = new \WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
+		$request->set_body_params( $body );
+
+		return rest_do_request( $request );
+	}
+
+	/** A new quantity for the order's first line, with the totals WooCommerce does not recompute itself. */
+	private function lineChange( \WC_Order $order, int $quantity ): array {
+		$item = current( $this->reload( $order )->get_items() );
+		$unit = (float) $item->get_subtotal() / $item->get_quantity();
+
+		return [
+			'id'       => $item->get_id(),
+			'quantity' => $quantity,
+			'subtotal' => wc_format_decimal( $unit * $quantity, 2 ),
+			'total'    => wc_format_decimal( $unit * $quantity, 2 ),
+		];
 	}
 
 	/**

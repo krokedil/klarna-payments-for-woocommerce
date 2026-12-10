@@ -17,6 +17,7 @@ use Krokedil\Klarna\OrderManagement\Ajax;
 use Krokedil\Klarna\OrderManagement\OrderSupport;
 use KrokedilKlarnaPaymentsDeps\Krokedil\Support\SystemReport;
 use Krokedil\Klarna\OrderManagement\ReturnFee;
+use Krokedil\Klarna\OrderManagement\RestOrderSync;
 
 /**
  * Klarna Order Management class.
@@ -61,6 +62,13 @@ class OrderManagement {
 	public $order_support;
 
 	/**
+	 * Sends order line changes made through the WooCommerce REST API to Klarna.
+	 *
+	 * @var RestOrderSync $rest_order_sync
+	 */
+	public $rest_order_sync;
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -89,7 +97,8 @@ class OrderManagement {
 		$this->ajax       = new Ajax();
 		$this->return_fee = new ReturnFee();
 
-		$this->order_support = new OrderSupport( $this );
+		$this->order_support   = new OrderSupport( $this );
+		$this->rest_order_sync = new RestOrderSync( $this );
 
 		// Add refunds support to Klarna for WooCommerce.
 		add_action( 'wc_klarna_payments_supports', array( $this, 'add_gateway_support' ) );
@@ -364,14 +373,7 @@ class OrderManagement {
 			}
 
 			// Changes are only possible if order is an allowed order status.
-			/**
-			 * Filters the WooCommerce order statuses for which Klarna order updates are allowed.
-			 *
-			 * @link https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-order-statuses-that-allow-klarna-order-updates
-			 * @param string[] $statuses The allowed order statuses. Default array( 'on-hold' ).
-			 */
-			$allowed_statuses = apply_filters( 'kom_allowed_update_statuses', array( 'on-hold' ) );
-			if ( ! in_array( $order->get_status(), $allowed_statuses, true ) ) {
+			if ( ! in_array( $order->get_status(), $this->get_allowed_update_statuses(), true ) ) {
 				return new \WP_Error( 'not_allowed_status', 'Order is not in allowed status.' );
 			}
 
@@ -390,37 +392,63 @@ class OrderManagement {
 				return new \WP_Error( 'object_error', 'Klarna order object is of type \WP_Error.', $klarna_order );
 			}
 
-			if ( ! in_array( $klarna_order->status, array( 'CANCELLED', 'CAPTURED', 'PART_CAPTURED' ), true ) ) {
-				$request  = new RequestPatchUpdate(
-					$this,
-					array(
-						'request'      => 'update_order_lines',
-						'order_id'     => $order_id,
-						'klarna_order' => $klarna_order,
+			if ( in_array( $klarna_order->status, array( 'CANCELLED', 'CAPTURED', 'PART_CAPTURED' ), true ) ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: [merchant-facing]. %s: Klarna order status, such as CAPTURED. */
+						__( 'Klarna order lines were not updated because the Klarna order status is %s.', 'klarna-payments-for-woocommerce' ),
+						$klarna_order->status
 					)
 				);
-				$response = $this->report()->request( $request->request() );
-				if ( ! is_wp_error( $response ) ) {
-					$order->add_order_note( 'Klarna order updated.' );
-					$order->save();
-				} else {
-					$reason = $response->get_error_message();
-					if ( ! empty( $reason ) ) {
-						/* translators: [merchant-facing]. %s: error message from Klarna. */
-						$order_note = sprintf( __( 'Could not update Klarna order lines: %s.', 'klarna-payments-for-woocommerce' ), $reason );
-					} else {
-						/* translators: [merchant-facing]. */
-						$order_note = __( 'Could not update Klarna order lines. An unknown error occurred.', 'klarna-payments-for-woocommerce' );
-					}
+				$order->save();
 
-					$order->add_order_note( $order_note );
-					$order->save();
-					return new \WP_Error( 'unknown_error', 'Response object is of type \WP_Error.', $response );
+				return new \WP_Error( 'klarna_order_not_editable', sprintf( 'Klarna order status is %s.', $klarna_order->status ) );
+			}
+
+			$request  = new RequestPatchUpdate(
+				$this,
+				array(
+					'request'      => 'update_order_lines',
+					'order_id'     => $order_id,
+					'klarna_order' => $klarna_order,
+				)
+			);
+			$response = $this->report()->request( $request->request() );
+			if ( ! is_wp_error( $response ) ) {
+				$order->add_order_note( 'Klarna order updated.' );
+				$order->save();
+			} else {
+				$reason = $response->get_error_message();
+				if ( ! empty( $reason ) ) {
+					/* translators: [merchant-facing]. %s: error message from Klarna. */
+					$order_note = sprintf( __( 'Could not update Klarna order lines: %s.', 'klarna-payments-for-woocommerce' ), $reason );
+				} else {
+					/* translators: [merchant-facing]. */
+					$order_note = __( 'Could not update Klarna order lines. An unknown error occurred.', 'klarna-payments-for-woocommerce' );
 				}
+
+				$order->add_order_note( $order_note );
+				$order->save();
+				return new \WP_Error( 'unknown_error', 'Response object is of type \WP_Error.', $response );
 			}
 		}
 
 		return true;
+	}
+
+	/**
+	 * The WooCommerce order statuses in which the Klarna order lines may be changed.
+	 *
+	 * @return string[]
+	 */
+	public function get_allowed_update_statuses() {
+		/**
+		 * Filters the WooCommerce order statuses for which Klarna order updates are allowed.
+		 *
+		 * @link https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-order-statuses-that-allow-klarna-order-updates
+		 * @param string[] $statuses The allowed order statuses. Default array( 'on-hold' ).
+		 */
+		return apply_filters( 'kom_allowed_update_statuses', array( 'on-hold' ) );
 	}
 
 	/**
