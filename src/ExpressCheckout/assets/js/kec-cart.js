@@ -261,11 +261,32 @@ jQuery(function ($) {
       }
 
       let variationId = null;
+      let attributes = {};
       if (product.type === "variable") {
         variationId = kec_cart.selectedVariation.variation_id;
+        attributes = kec_cart.getChosenAttributes();
       }
 
-      return kec_cart.setCustomerCart(product.id, variationId);
+      return kec_cart.setCustomerCart(product.id, variationId, attributes);
+    },
+
+    /**
+     * Get the attribute values chosen in the variation form, read the same way WooCommerce does.
+     * An "Any …" variation needs them, since its variation does not hold those values.
+     *
+     * @returns {object} The chosen values keyed by attribute_* name.
+     */
+    getChosenAttributes() {
+      const attributes = {};
+
+      $("form.variations_form")
+        .find(".variations select")
+        .each(function () {
+          const name = $(this).data("attribute_name") || $(this).attr("name");
+          attributes[name] = $(this).val() || "";
+        });
+
+      return attributes;
     },
 
     /**
@@ -333,10 +354,11 @@ jQuery(function ($) {
      *
      * @param {number} productId
      * @param {number|null} variationId
+     * @param {object} attributes The chosen variation attributes keyed by attribute_* name.
      *
      * @returns {{success: boolean, notice: string}} The notice is the reason to show the customer, if any.
      */
-    setCustomerCart(productId, variationId = null) {
+    setCustomerCart(productId, variationId = null, attributes = {}) {
       const { url, nonce, method } = kec_cart_params.ajax.set_cart;
 
       const result = { success: false, notice: "" };
@@ -347,6 +369,7 @@ jQuery(function ($) {
         data: {
           product_id: productId,
           variation_id: variationId,
+          variation: attributes,
           nonce: nonce,
         },
         async: false,
