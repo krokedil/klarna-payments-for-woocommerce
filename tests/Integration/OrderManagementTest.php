@@ -351,6 +351,57 @@ class OrderManagementTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * Orders filed under their market before the EU sets were combined must still be signed by the combined set.
+	 *
+	 * @dataProvider provide_order_credentials
+	 */
+	public function test_the_operation_is_signed_by_the_credential_set_the_order_belongs_to(
+		array $sets,
+		bool $combine,
+		array $meta,
+		string $expected
+	): void {
+		$order = $this->haveOrderFor( 'capture' );
+		$order->delete_meta_data( '_wc_klarna_country' );
+		foreach ( $meta as $key => $value ) {
+			$order->update_meta_data( $key, $value );
+		}
+		$order->save();
+
+		$this->haveKlarnaCredentialsForSets( $sets, $combine ? [ 'combine_eu_credentials' => 'yes' ] : [] );
+		$this->willRetrieveKlarnaOrder();
+
+		$result = KP_WC()->order_management->retrieve_klarna_order( $order->get_id() );
+
+		$this->assertFalse( is_wp_error( $result ), is_wp_error( $result ) ? $result->get_error_code() : '' );
+		$this->assertSame(
+			'Basic ' . base64_encode( $expected ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+			$this->klarnaRequests()[0]['headers']['Authorization']
+		);
+	}
+
+	/** @return array<string, array{0: array<int, string>, 1: bool, 2: array<string, string>, 3: string}> */
+	public function provide_order_credentials(): array {
+		return [
+			'combined, an order filed under its credentials country' => [ [ 'eu' ], true, [ '_wc_klarna_credentials_country' => 'se' ], 'mid-eu:secret-eu' ],
+			'combined, an order filed under its market only'         => [ [ 'eu' ], true, [ '_wc_klarna_country' => 'SE' ], 'mid-eu:secret-eu' ],
+			'combined, an order filed under the combined set'        => [ [ 'eu' ], true, [ '_wc_klarna_credentials_country' => 'eu' ], 'mid-eu:secret-eu' ],
+			'combined, a set outside the EU is left alone'           => [ [ 'eu', 'us' ], true, [ '_wc_klarna_credentials_country' => 'us' ], 'mid-us:secret-us' ],
+			'the sets apart'                                         => [ [ 'se' ], false, [ '_wc_klarna_credentials_country' => 'se' ], 'mid-se:secret-se' ],
+			'credentials stored on the order win'                    => [
+				[ 'eu' ],
+				true,
+				[
+					'_wc_klarna_credentials_country' => 'se',
+					'_wc_klarna_merchant_id'         => 'mid-order',
+					'_wc_klarna_shared_secret'       => 'secret-order',
+				],
+				'mid-order:secret-order',
+			],
+		];
+	}
+
+	/**
 	 * @dataProvider provide_rejections
 	 */
 	public function test_klarna_rejecting_the_operation_is_noted( string $op, string $reason, string $error_code, string $note, ?string $unset_meta ): void {
