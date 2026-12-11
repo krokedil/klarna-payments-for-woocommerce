@@ -1,0 +1,4 @@
+Type: Fix
+Needs Documentation: no
+
+Fixed the Klarna Express Checkout button being clickable on the product page for a variation that is out of stock, which emptied the customer's cart. Also fixed Klarna Express Checkout failing for variations with an "Any" attribute.
