@@ -104,6 +104,7 @@ class ExpressCheckout {
 		add_action( 'woocommerce_blocks_loaded', array( $this, 'setup_blocks_integration' ) );
 		add_filter( 'wc_klarna_payments_supports', array( $this, 'maybe_add_pay_button_support' ) );
 		add_filter( 'http_headers_useragent', array( $this, 'add_to_useragent' ) );
+		add_action( 'woocommerce_checkout_process', array( $this, 'maybe_watch_logged_in_cookie' ) );
 
 		OneStepCheckout::register_hooks( $this->settings->get_kec_flow() );
 
@@ -118,6 +119,34 @@ class ExpressCheckout {
 	 */
 	public static function get_payment_button_id() {
 		return self::$payment_button_id;
+	}
+
+	/**
+	 * Watch for the customer being logged in during a KEC two-step checkout.
+	 *
+	 * @return void
+	 */
+	public function maybe_watch_logged_in_cookie() {
+		if ( empty( Session::get_client_token() ) ) {
+			return;
+		}
+
+		add_action( 'set_logged_in_cookie', array( $this, 'set_logged_in_cookie' ) );
+	}
+
+	/**
+	 * Make the new logged in cookie available in the current request.
+	 *
+	 * @param string $logged_in_cookie The value of the logged in cookie.
+	 *
+	 * @return void
+	 */
+	public function set_logged_in_cookie( $logged_in_cookie ) {
+		if ( ! defined( 'LOGGED_IN_COOKIE' ) ) {
+			return;
+		}
+
+		$_COOKIE[ LOGGED_IN_COOKIE ] = $logged_in_cookie;
 	}
 
 	/**
