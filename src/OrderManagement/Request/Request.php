@@ -259,19 +259,9 @@ abstract class Request {
 			return iconv( mb_detect_encoding( $component, mb_detect_order(), true ), 'UTF-8', $component );
 		}
 
-		$options = get_option( 'woocommerce_klarna_payments_settings' );
-		if ( ! $options ) {
-			return '';
-		}
+		$setting_key = ApiCredentialsUtility::get_credentials_setting_key( $component_name, $this->get_credentials_country() );
 
-		$prefix         = $this->use_playground() ? 'test_' : '';
-		$country_string = strtolower( $this->get_credentials_country() );
-		$key            = "{$prefix}{$component_name}_{$country_string}";
-
-		if ( key_exists( $key, $options ) ) {
-			return $options[ $key ];
-		}
-		return '';
+		return ApiCredentialsUtility::get_plugin_settings()[ $setting_key ] ?? '';
 	}
 
 	/**

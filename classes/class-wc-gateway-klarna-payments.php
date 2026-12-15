@@ -467,6 +467,9 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		// If KEC is enabled, we should pass the payload with the result.
 		if ( ! empty( $kec_client_token ) ) {
 			$return['payload'] = KP_WC()->klarna_express_checkout->get_payload();
+
+			// The nonce from the page load is no longer valid if the customer was logged in when the order was created.
+			$return['finalize_nonce'] = wp_create_nonce( 'kec_finalize_callback' );
 		}
 
 		return $return;

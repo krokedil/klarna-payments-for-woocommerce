@@ -22,6 +22,13 @@ class MetaBox extends OrderMetabox {
 	protected $order_management;
 
 	/**
+	 * Whether the export order button has been printed in the current render.
+	 *
+	 * @var bool
+	 */
+	private $export_button_printed = false;
+
+	/**
 	 * Class constructor.
 	 *
 	 * @param OrderManagement $order_management Klarna Order Management instance.
@@ -54,10 +61,17 @@ class MetaBox extends OrderMetabox {
 	 * @return void
 	 */
 	public function render_metabox( $post ) {
+		$this->export_button_printed = false;
 		?>
 		<div class="krokedil_wc__metabox">
-			<?php $this->metabox_content( $post ); ?>
-			<?php $this->output_export_order_button(); ?>
+			<?php
+			$this->metabox_content( $post );
+
+			// The standard content prints the button under Scheduled actions, every other state gets it here.
+			if ( ! $this->export_button_printed ) {
+				$this->output_export_order_button();
+			}
+			?>
 		</div>
 		<?php
 	}
@@ -75,6 +89,7 @@ class MetaBox extends OrderMetabox {
 		}
 
 		$this->order_management->order_support->add_export_order_button( $order );
+		$this->export_button_printed = true;
 	}
 
 	/**
@@ -221,6 +236,8 @@ class MetaBox extends OrderMetabox {
 			);
 
 		}
+
+		$this->output_export_order_button();
 
 		$transaction_id = $order->get_transaction_id();
 

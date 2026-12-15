@@ -43,6 +43,44 @@ class KecTwoStepFinalizeTest extends IntegrationTestCase {
 		$this->assertSame( 'klarna-order-original', $this->reload( $order )->get_transaction_id(), 'The link to the original Klarna order is kept.' );
 	}
 
+	/**
+	 * The page load nonce belongs to the guest, so the checkout response hands over one for the new account.
+	 *
+	 * @covers \Krokedil\Klarna\ExpressCheckout::maybe_watch_logged_in_cookie
+	 * @covers \WC_Gateway_Klarna_Payments::process_payment
+	 */
+	public function test_a_customer_who_creates_an_account_at_checkout_can_finalize(): void {
+		$this->haveCartWith( [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ] );
+		WC()->session->set( 'kec_client_token', 'kec-token-1' );
+		$order = $this->haveOrderAwaitingPayment();
+
+		$sent_cookie = '';
+		add_action(
+			'set_logged_in_cookie',
+			function ( $cookie ) use ( &$sent_cookie ) {
+				$sent_cookie = $cookie;
+			}
+		);
+		add_filter( 'send_auth_cookies', '__return_false' );
+
+		try {
+			// What WC_Checkout::process_checkout() does when "Create an account" is ticked.
+			do_action( 'woocommerce_checkout_process' );
+			wc_set_customer_auth_cookie( self::factory()->user->create( [ 'role' => 'customer' ] ) );
+			// A real request carries the guest session over to the new customer, the CLI session does not.
+			WC()->session->set( 'kec_client_token', 'kec-token-1' );
+
+			$result = WC()->payment_gateways()->payment_gateways()['klarna_payments']->process_payment( $order->get_id() );
+
+			// The finalize request authenticates with the cookie the browser received.
+			$_COOKIE[ LOGGED_IN_COOKIE ] = $sent_cookie;
+			$this->assertNotFalse( wp_verify_nonce( $result['finalize_nonce'], 'kec_finalize_callback' ), 'The finalize request must accept the nonce from the checkout response.' );
+		} finally {
+			unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+			wp_set_current_user( 0 );
+		}
+	}
+
 	private function haveOrderAwaitingPayment( array $args = [] ): \WC_Order {
 		return $this->haveOrder(
 			array_merge(

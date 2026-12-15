@@ -6,8 +6,8 @@ Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 5.6.0
-WC tested up to: 11.3.1
-Stable tag: 4.14.2
+WC tested up to: 11.3.2
+Stable tag: 4.14.3
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -69,6 +69,12 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 2. Express checkout
 
 == Changelog ==
+= 2026-12-15    - version 4.14.3 =
+* Tweak         - The "Export order for support" button in the Klarna order management box now sits directly under Scheduled actions, instead of below the Advanced section.
+* Fix           - Fixed the Klarna Express Checkout button being clickable on the product page for a variation that is out of stock, which emptied the customer's cart. Also fixed Klarna Express Checkout failing for variations with an "Any" attribute.
+* Fix           - Fixed capture, cancel, update and refund failing with "Klarna Payments credentials are missing" when "Combine EU credentials" is enabled. This affected orders and subscription renewals from purchases made before the setting was enabled.
+* Fix           - Fixed Klarna Express Checkout orders being left unpaid with "Klarna payment was not approved." when the customer chose to create an account on the checkout page.
+
 = 2026-12-09    - version 4.14.2 =
 * Tweak         - Klarna Express Checkout (one step) now locks the order while Klarna confirms the payment, and puts the order on hold instead of completing it if the order total does not match the amount Klarna authorized.
 * Tweak         - The payment authorization callback from Klarna now carries a secret that belongs to the Klarna session, and a callback without it is refused. Repeated callbacks are limited per Klarna session, so the endpoint can no longer be used to queue background jobs and requests to Klarna in volume.
