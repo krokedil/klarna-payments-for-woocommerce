@@ -1,4 +1,0 @@
-Type: Fix
-Needs Documentation: no
-
-Fixed Klarna Express Checkout orders being left unpaid with "Klarna payment was not approved." when the customer chose to create an account on the checkout page.
