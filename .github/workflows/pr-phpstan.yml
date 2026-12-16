@@ -42,7 +42,7 @@ jobs:
                   tools: composer:v2
 
             # --no-scripts skips post-autoload-dump-dev, which would otherwise scaffold a
-            # full WordPress + SQLite install for a job that never runs a test. wpify/scoper
+            # full WordPress + MySQL install for a job that never runs a test. wpify/scoper
             # is a composer-plugin rather than a script, so it still populates vendor/dependencies/.
             - name: Install Composer dependencies
               run: composer install --prefer-dist --no-progress --optimize-autoloader --no-scripts

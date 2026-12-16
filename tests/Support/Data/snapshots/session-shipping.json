@@ -25,7 +25,7 @@
                 "name": "Flat rate",
                 "quantity": 1,
                 "quantity_unit": "pcs",
-                "reference": "flat_rate:1",
+                "reference": "<shipping-rate>",
                 "tax_rate": 2500,
                 "total_amount": 6250,
                 "total_discount_amount": 0,

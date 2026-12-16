@@ -146,12 +146,12 @@ class RequestsTest extends IntegrationTestCase {
 	 * @dataProvider provide_interoperability_scenarios
 	 */
 	public function test_the_interoperability_payload_matches_the_snapshot( string $scenario ): void {
-		$product = $this->arrangeInteroperability( $scenario );
+		$placeholders = $this->arrangeInteroperability( $scenario );
 
 		$this->assertMatchesSnapshot(
 			( new \KP_Order_Data( 'b2c' ) )->get_klarna_order_lines_interoperability(),
 			'interoperability-' . $scenario,
-			[ '<product-id>' => $product->get_id() ]
+			$placeholders
 		);
 	}
 
@@ -165,7 +165,10 @@ class RequestsTest extends IntegrationTestCase {
 		];
 	}
 
-	private function arrangeInteroperability( string $scenario ): \WC_Product {
+	/**
+	 * @return array<string, scalar> The snapshot placeholders for the ids the scenario created.
+	 */
+	private function arrangeInteroperability( string $scenario ): array {
 		if ( 'us' === $scenario ) {
 			$this->deleteAllTaxRates();
 			$this->configureUsStore();
@@ -192,11 +195,15 @@ class RequestsTest extends IntegrationTestCase {
 
 		$this->haveCartWith( [ [ $product, 2 ] ] );
 
+		$placeholders = [ '<product-id>' => $product->get_id() ];
+
+		// The rate id carries the shipping method's instance id, which MySQL does not
+		// reuse after a rolled back test, so it depends on what ran before.
 		if ( 'virtual' !== $scenario ) {
-			$this->haveChosenFlatRateShipping( 'us' === $scenario ? 'US' : 'SE', '50.00' );
+			$placeholders['<shipping-rate>'] = $this->haveChosenFlatRateShipping( 'us' === $scenario ? 'US' : 'SE', '50.00' );
 		}
 
-		return $product;
+		return $placeholders;
 	}
 
 	public function test_a_base64_authorization_token_is_url_encoded_in_the_endpoint(): void {

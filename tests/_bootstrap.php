@@ -27,7 +27,7 @@ if (is_dir($kp_mu_plugins) && is_dir($kp_mu_source)) {
     }
 
     // Drop the ones an earlier checkout installed and this one no longer has, matched on
-    // our own plugin header so wp-browser's SQLite drop-in is left alone.
+    // our own plugin header so anything else in mu-plugins is left alone.
     foreach (glob($kp_mu_plugins . '/*.php') as $kp_installed) {
         if (in_array(basename($kp_installed), $kp_wanted, true)) {
             continue;

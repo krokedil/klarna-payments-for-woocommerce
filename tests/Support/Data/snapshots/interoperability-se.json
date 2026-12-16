@@ -10,11 +10,11 @@
             "image_url": null,
             "product_identifier": [],
             "reference": "kp-interop-1",
-            "shipping_reference": "flat_rate:1"
+            "shipping_reference": "<shipping-rate>"
         }
     ],
     "shipping": {
-        "shipping_reference": "flat_rate:1",
+        "shipping_reference": "<shipping-rate>",
         "recipient": {
             "given_name": "Karl",
             "family_name": "Karlsson",

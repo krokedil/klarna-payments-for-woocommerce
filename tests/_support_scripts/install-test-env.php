@@ -1,15 +1,17 @@
 <?php
 /**
- * Set up the local test WordPress environment. Idempotent: every step short-circuits
- * if the work is already done.
+ * Sets up the test WordPress install, and with `--fresh` reinstalls the site's tables.
+ * Idempotent: every step short-circuits if the work is already done.
  *
  * Runs from Composer's `post-autoload-dump-dev` hook rather than a Codeception
  * bootstrap, because wp-browser's Symlinker runs on MODULE_INIT and refuses to
- * continue unless WordPress is already extracted and configured.
+ * continue unless WordPress is already extracted and configured. For the same reason
+ * it starts the MySQL server itself; MysqlServerController then finds it running.
  */
 
-use lucatume\WPBrowser\Utils\Filesystem as FS;
-use lucatume\WPBrowser\WordPress\Database\SQLiteDatabase;
+use lucatume\WPBrowser\ManagedProcess\MysqlServer;
+use lucatume\WPBrowser\Utils\Db as DbUtil;
+use lucatume\WPBrowser\WordPress\Database\MysqlDatabase;
 use lucatume\WPBrowser\WordPress\Installation;
 use lucatume\WPBrowser\WordPress\InstallationState\Multisite;
 use lucatume\WPBrowser\WordPress\InstallationState\Single;
@@ -18,11 +20,67 @@ $root         = dirname(__DIR__, 2);
 $wpRoot       = $root . '/tests/_wordpress';
 $muSource     = $root . '/tests/_mu-plugins';
 $muPluginsDir = $wpRoot . '/wp-content/mu-plugins';
-$contentDir   = $wpRoot . '/wp-content';
-$dataDir      = $wpRoot . '/data';
-$sqliteSrcDir = $root . '/tests/_plugins/sqlite-database-integration';
+$sitePrefix   = 'wp_';
 
 require $root . '/vendor/autoload.php';
+
+// The database URL and site URL live in tests/.env, which only Codeception loads otherwise.
+Dotenv\Dotenv::createImmutable($root . '/tests')->safeLoad();
+\Codeception\Configuration::config($root . '/codeception.yml');
+
+$db = DbUtil::parseDbUrl((string) ($_ENV['WORDPRESS_DB_URL'] ?? ''));
+if (($db['type'] ?? '') !== 'mysql') {
+    fwrite(STDERR, "WORDPRESS_DB_URL in tests/.env must be a mysql:// URL, see tests/.env.example.\n");
+    exit(1);
+}
+$dbHost = $db['host'];
+$dbPort = (string) ($db['port'] ?: '3306');
+
+// The MySQL server wp-browser downloads and runs, unless something already answers.
+try {
+    new PDO("mysql:host={$dbHost};port={$dbPort}", $db['user'], $db['password'], [PDO::ATTR_TIMEOUT => 1]);
+} catch (PDOException $e) {
+    echo "Starting MySQL server on port {$dbPort} (downloads MySQL once)...\n";
+
+    // Outside the checkout: MySQL refuses a socket path over 107 characters, which the
+    // extension's own tests/_output/_mysql_server makes in a deeply nested checkout.
+    $serverDir = getenv('HOME') . '/.cache/klarna-payments-for-woocommerce-tests/mysql';
+
+    // Ubuntu 24.04+ ships libaio as libaio.so.1t64, and MySQL's build asks for libaio.so.1.
+    $libaio = '/usr/lib/x86_64-linux-gnu/libaio.so.1t64';
+    if (is_file($libaio) && ! is_file('/usr/lib/x86_64-linux-gnu/libaio.so.1')) {
+        $libDir = $serverDir . '/lib';
+        if (! is_dir($libDir)) {
+            mkdir($libDir, 0777, true);
+        }
+        if (! is_link($libDir . '/libaio.so.1')) {
+            symlink($libaio, $libDir . '/libaio.so.1');
+        }
+        // In all three, since Symfony Process builds mysqld's environment from $_SERVER and $_ENV too.
+        $libPath = rtrim($libDir . ':' . (string) getenv('LD_LIBRARY_PATH'), ':');
+        putenv("LD_LIBRARY_PATH={$libPath}");
+        $_ENV['LD_LIBRARY_PATH'] = $_SERVER['LD_LIBRARY_PATH'] = $libPath;
+    }
+
+    $server = new MysqlServer($serverDir, (int) $dbPort, $db['name'], $db['user'], $db['password']);
+    $server->start();
+}
+
+// One database for the E2E site and one for the Integration and Harness suites, so
+// restoring the E2E fixture, which drops its whole database, never touches the other.
+$testDbName = DbUtil::parseDbUrl((string) ($_ENV['TEST_DB_URL'] ?? ''))['name'];
+$pdo        = new PDO("mysql:host={$dbHost};port={$dbPort}", $db['user'], $db['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+
+if (in_array('--fresh', $argv, true)) {
+    echo "Dropping the site's database...\n";
+    $pdo->exec("DROP DATABASE IF EXISTS `{$db['name']}`");
+}
+
+foreach (array_filter([$db['name'], $testDbName]) as $name) {
+    $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$name}`");
+}
+
+$database = new MysqlDatabase($db['name'], $db['user'], $db['password'], "{$dbHost}:{$dbPort}", $sitePrefix);
 
 if (! is_file($wpRoot . '/wp-load.php')) {
     echo "Scaffolding WordPress into tests/_wordpress/ (downloads core once)...\n";
@@ -33,67 +91,19 @@ if (! is_file($wpRoot . '/wp-load.php')) {
     Installation::scaffold($wpRoot);
 }
 
-if (! is_dir($dataDir) && ! mkdir($dataDir, 0777, true) && ! is_dir($dataDir)) {
-    fwrite(STDERR, "Failed to create {$dataDir}\n");
-    exit(1);
-}
-
-// Prefer the composer-installed sqlite-database-integration over wp-browser's older bundled copy.
-// Must run before configure(), which would otherwise place the bundled one itself.
-if (is_dir($sqliteSrcDir)) {
-    $sqliteDestDir = $muPluginsDir . '/sqlite-database-integration';
-    $dropinPath    = $contentDir . '/db.php';
-
-    if (! is_dir($sqliteDestDir)) {
-        FS::mkdirp($muPluginsDir);
-        if (! FS::recurseCopy($sqliteSrcDir, $sqliteDestDir)) {
-            fwrite(STDERR, "Failed to copy SQLite mu-plugin to {$sqliteDestDir}\n");
-            exit(1);
-        }
-    }
-
-    $dbCopy = $sqliteDestDir . '/db.copy';
-    if (! is_file($dropinPath) && is_file($dbCopy)) {
-        $contents = file_get_contents($dbCopy);
-        if ($contents === false) {
-            fwrite(STDERR, "Could not read {$dbCopy}\n");
-            exit(1);
-        }
-        $contents = str_replace(
-            ['{SQLITE_IMPLEMENTATION_FOLDER_PATH}', '{SQLITE_PLUGIN}', '{SQLITE_MAIN_FILE}'],
-            [$sqliteDestDir, 'sqlite-database-integration/load.php', $sqliteDestDir . '/load.php'],
-            $contents
-        );
-
-        // WPLoader's in-process boot never sees our wp-config.php, so without this env-var
-        // fallback it writes test_ tables to a different SQLite file than the PDO reads.
-        $envFallback   = "if ( ! defined( 'DB_DIR' ) && getenv( 'DB_DIR' ) ) {\n"
-            . "\tdefine( 'DB_DIR', realpath( getenv( 'DB_DIR' ) ) );\n"
-            . "}\n"
-            . "if ( ! defined( 'DB_FILE' ) && getenv( 'DB_FILE' ) ) {\n"
-            . "\tdefine( 'DB_FILE', getenv( 'DB_FILE' ) );\n"
-            . "}\n\n";
-        $requireMarker = "// Require the implementation from the plugin.";
-        $patched       = str_replace($requireMarker, $envFallback . $requireMarker, $contents);
-        if ($patched === $contents) {
-            fwrite(STDERR, "SQLite db.copy layout changed, could not find the require marker to inject DB_DIR/DB_FILE env fallback. Update install-test-env.php.\n");
-            exit(1);
-        }
-        $contents = $patched;
-        if (! file_put_contents($dropinPath, $contents, LOCK_EX)) {
-            fwrite(STDERR, "Could not write SQLite dropin to {$dropinPath}\n");
-            exit(1);
-        }
-        if (! is_file($contentDir . '/.gitignore')) {
-            file_put_contents($contentDir . '/.gitignore', "db.php\n", LOCK_EX);
-        }
-    }
+// A checkout that ran the earlier SQLite setup has a wp-config.php and a db.php drop-in
+// pointing at SQLite. Both go, so the install below is configured against MySQL.
+$sqliteDropin = $wpRoot . '/wp-content/db.php';
+if (is_file($sqliteDropin) && strpos((string) file_get_contents($sqliteDropin), 'sqlite') !== false) {
+    echo "Removing the SQLite setup an earlier checkout left behind...\n";
+    unlink($sqliteDropin);
+    @unlink($wpRoot . '/wp-config.php');
 }
 
 $installation = new Installation($wpRoot, false);
 if (! $installation->isConfigured()) {
-    echo "Configuring WordPress against SQLite DB...\n";
-    $installation->configure(new SQLiteDatabase($dataDir, 'db.sqlite'));
+    echo "Configuring WordPress against MySQL...\n";
+    $installation->configure($database);
 }
 
 // Patch WP_DEBUG in place so notices land in debug.log. Injecting a second define()
@@ -126,51 +136,20 @@ if (is_file($wp_config_path)) {
     }
 }
 
-$state = $installation->getState();
+// Read again with the database checked, so an installed site is not installed over: that
+// would add WordPress's sample content again on every composer run.
+$installation = new Installation($wpRoot);
+$state        = $installation->getState();
 if (! ($state instanceof Single || $state instanceof Multisite)) {
     echo "Installing WordPress (DB tables + admin user)...\n";
-    $port = (int) (getenv('BUILTIN_SERVER_PORT') ?: 64942);
-    try {
-        $installation->install(
-            "http://localhost:{$port}",
-            'admin',
-            'password',
-            'admin@localhost.test',
-            'Klarna Payments Test'
-        );
-    } catch (\Throwable $e) {
-        // WP's install routine cries "Database Error!" on harmless races, so retry against the file directly.
-        try {
-            $pdo = new PDO('sqlite:' . $dataDir . '/db.sqlite');
-            $row = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='wp_options'")->fetchColumn();
-            if ($row !== 'wp_options' && ! str_contains($e->getMessage(), 'already installed')) {
-                fwrite(STDERR, "WP install failed: " . $e->getMessage() . "\n");
-                exit(1);
-            }
-        } catch (\Throwable $check_e) {
-            fwrite(STDERR, "WP install failed: " . $e->getMessage() . "\n");
-            exit(1);
-        }
-    }
+    $installation->install(
+        rtrim((string) ($_ENV['WORDPRESS_URL'] ?? 'http://localhost'), '/'),
+        'admin',
+        'password',
+        'admin@localhost.test',
+        'Klarna Payments Test'
+    );
 }
-
-// WAL journal mode, so the built-in server's concurrent workers can share the DB.
-$dbFile = $dataDir . '/db.sqlite';
-if (is_file($dbFile)) {
-    try {
-        $pdo = new PDO('sqlite:' . $dbFile);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $mode = $pdo->query('PRAGMA journal_mode = WAL')->fetchColumn();
-        if ('wal' !== strtolower((string) $mode)) {
-            fwrite(STDERR, "Warning: could not switch {$dbFile} to WAL (got '{$mode}').\n");
-        }
-    } catch (\Throwable $wal_e) {
-        fwrite(STDERR, "Could not set WAL on {$dbFile}: " . $wal_e->getMessage() . "\n");
-    }
-}
-
-// Safety net: re-place the SQLite drop-in in case something wiped wp-content/db.php.
-Installation::placeSqliteMuPlugin($muPluginsDir, $contentDir);
 
 if (! is_dir($muPluginsDir) && ! mkdir($muPluginsDir, 0777, true) && ! is_dir($muPluginsDir)) {
     fwrite(STDERR, "Failed to create {$muPluginsDir}\n");
@@ -188,34 +167,13 @@ foreach (glob($muSource . '/*.php') as $file) {
 }
 
 // Drop the ones an earlier checkout installed and this one no longer has, matched on our
-// own plugin header so the SQLite drop-in is left alone.
+// own plugin header so anything else in mu-plugins is left alone.
 foreach (glob($muPluginsDir . '/*.php') as $installed) {
     if (in_array(basename($installed), $wanted, true)) {
         continue;
     }
     if (strpos((string) file_get_contents($installed), 'Plugin Name: KP Tests,') !== false) {
         unlink($installed);
-    }
-}
-
-// Activate Storefront as the active theme if composer pulled it in.
-$storefrontDir = $root . '/tests/_themes/storefront';
-if (is_dir($storefrontDir) && is_file($dbFile)) {
-    try {
-        $pdo = new PDO('sqlite:' . $dbFile);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        $currentStylesheet = $pdo->query("SELECT option_value FROM wp_options WHERE option_name='stylesheet'")->fetchColumn();
-
-        if ($currentStylesheet !== 'storefront') {
-            foreach (['template' => 'storefront', 'stylesheet' => 'storefront', 'current_theme' => 'Storefront'] as $name => $value) {
-                $stmt = $pdo->prepare('UPDATE wp_options SET option_value = :val WHERE option_name = :name');
-                $stmt->execute([':val' => $value, ':name' => $name]);
-            }
-            echo "Activated Storefront theme.\n";
-        }
-    } catch (\Throwable $theme_e) {
-        fwrite(STDERR, "Could not activate Storefront theme: " . $theme_e->getMessage() . "\n");
     }
 }
 

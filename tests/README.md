@@ -12,7 +12,7 @@ against a real WordPress + WooCommerce + Klarna Payments install:
 Start with the Integration suite. It needs no credentials and runs in about two
 minutes.
 
-`Harness` boots the same WordPress and shares the same SQLite database as
+`Harness` boots the same WordPress and shares the same test database as
 `Integration`, so **never run the two at once**. Concurrent runs surface as bogus
 assertion failures rather than lock errors.
 
@@ -23,17 +23,19 @@ it before adding a test. This file is the mechanics.
 
 All suites:
 
-- **PHP 8.0+** with `pdo_sqlite`, `sqlite3`, `mbstring`, `mysqli`, `gd`, `zip`,
-  `curl`, `dom`, `xml`. CI runs 8.4.
+- **PHP 8.0+** with `pdo_mysql`, `mysqli`, `mbstring`, `gd`, `zip`, `curl`, `dom`,
+  `xml`. CI runs 8.4.
 - **Composer**.
+- **No database server to install.** The suites run on a real MySQL 8.4, which wp-browser
+  downloads once and runs as a normal background process on port 8906, from
+  `~/.cache/klarna-payments-for-woocommerce-tests/mysql`. No Docker, no sudo. On Ubuntu
+  24.04 and later it needs the `libaio1t64` package, which is usually installed already.
 
 EndToEnd only:
 
 - **Chrome**, any recent version. `composer test:chromedriver` matches the driver
   to your local Chrome.
 - **ngrok** on `PATH`, with an account that supports reserved or branded domains.
-
-Only needed to regenerate the dump fixture: **WP-CLI**, **Node** and **npm**.
 
 ## Setup
 
@@ -57,10 +59,9 @@ Only needed to regenerate the dump fixture: **WP-CLI**, **Node** and **npm**.
    - `NGROK_AUTHTOKEN` from <https://dashboard.ngrok.com/get-started/your-authtoken>.
    - `KLARNA_TEST_MID_SE` and `KLARNA_TEST_SECRET_SE` from a Klarna test merchant
      account.
-   - `WORDPRESS_ADMIN_PASSWORD`, which the suite logs in with. The committed dump
-     carries a placeholder password, and
-     `_mu-plugins/05-klarna-test-admin-password.php` resets it from this value on
-     the first request of each test.
+   - `WORDPRESS_ADMIN_PASSWORD`, which the suite logs in with.
+     `_mu-plugins/05-klarna-test-admin-password.php` sets the admin password from
+     this value on the first request of each test.
 
 2. Install dependencies:
 
@@ -68,19 +69,33 @@ Only needed to regenerate the dump fixture: **WP-CLI**, **Node** and **npm**.
    composer install   # scaffolds tests/_wordpress/ via post-autoload-dump-dev
    ```
 
-`assets/` and `tests/Support/Data/dump.sql` are both committed, so a fresh clone
-needs neither `npm run build` nor a dump regeneration.
+`assets/` is committed, so a fresh clone needs no `npm run build`.
 
-Regenerate the dump when the upstream WC or KP baseline schema changes:
+A checkout that ran the earlier SQLite setup is moved over by the next
+`composer install` or `composer test:setup`: `install-test-env.php` removes the SQLite
+`db.php` drop-in and `wp-config.php` and configures the install against MySQL.
 
-```bash
-npm install && npm run build
-composer test:regenerate-dump
-```
+### The E2E database fixture is built per run
 
-It boots a clean WordPress, activates WooCommerce and KP, configures SE/SEK,
-creates the shortcode checkout pages and one product, then exports
-`tests/Support/Data/dump.sql`. No credentials are written into it.
+`tests/Support/Data/dump.sql`, which WPDb restores before every E2E test, is not
+committed. `Tests\Support\Extension\DumpBuilder` builds it at the start of every
+EndToEnd run with `_support_scripts/build-dump.sh`: a clean WordPress, WooCommerce and
+KP activated, SE/SEK, the `[woocommerce_checkout]` shortcode page, one product and the
+KP settings. So it always matches the WordPress and WooCommerce versions installed,
+where a committed dump fell out of step with every new WordPress release.
+`composer test:build-dump` builds it by hand, to inspect it.
+
+The Klarna credentials in it are placeholders, replaced at request time by
+`_mu-plugins/02-klarna-test-credentials.php`. The admin password is the one
+`_mu-plugins/05-klarna-test-admin-password.php` sets from `WORDPRESS_ADMIN_PASSWORD`,
+which runs on every WordPress boot, the export's included. That is safe because the
+fixture is gitignored and never uploaded: CI only uploads `tests/_output/`. The seed also dismisses WooCommerce's
+first-order modal, and runs with WP-Cron off so nothing asynchronous races the export.
+
+It is a fresh install, so it gets whatever WooCommerce now does on one, except where
+`seed-dump-site.php` says otherwise: orders stay in posts storage rather than HPOS, since
+the E2E steps read them from `wp_posts` and open them on `post.php`, and the "coming
+soon" mode is off.
 
 ## Running the tests
 
@@ -94,15 +109,16 @@ vendor/bin/codecept run Integration:SessionTest --debug                # with ou
 vendor/bin/codecept run Integration OrderManagementTest:test_the_operation_reaches_klarna
 ```
 
-`composer test:e2e` starts the PHP built-in server, ChromeDriver and ngrok,
-restores the dump before each test, runs the suite, then tears everything down.
+`composer test:e2e` starts the MySQL server, the PHP built-in server, ChromeDriver and
+ngrok, builds the dump and restores it before each test, runs the suite, then stops
+everything again. Every `composer test:*` command starts MySQL if it is not running, so
+before running `codecept run` by hand, run `composer test:setup` once. `composer dev:stop`
+stops all of it.
 
-The Integration suite also has an `hpos` env that points WPLoader at a separate
-`db-hpos.sqlite`:
-
-```bash
-vendor/bin/codecept run Integration --env hpos
-```
+There are two databases on that server: `wordpress` for the E2E site and
+`wordpress_tests` for the Integration and Harness suites (`WORDPRESS_DB_URL` and
+`TEST_DB_URL`), so restoring the E2E fixture, which drops its whole database, never
+touches the other suites.
 
 ## CI
 
@@ -462,14 +478,13 @@ The site answers as `WORDPRESS_URL` and only that, pinned in `wp-config.php` by
 [_bootstrap.php](_bootstrap.php). It has to be the `WP_HOME` / `WP_SITEURL` constants
 rather than an option filter: `wp_plugin_directory_constants()` freezes
 `WP_CONTENT_URL` and `WP_PLUGIN_URL` from `siteurl` before mu-plugins load, and
-`dump.sql` carries the `siteurl` of whoever generated it.
+`dump.sql` carries the `siteurl` it was built with.
 
 wp-admin needed this most: behind the tunnel, three admin screens per browser session
 got through and the fourth hung on subresources that never answered.
 `_mu-plugins/06-admin-screens-offline.php` drops the ones that never answer at all
-here: WooCommerce Admin's `/wp-json/wc-admin` and `/wp-json/wc-analytics` bursts
-(their SQL does not run under the SQLite translation), the dashboard news widget, the
-update checks and the script compression test.
+here: WooCommerce Admin's `/wp-json/wc-admin` and `/wp-json/wc-analytics` bursts, the
+dashboard news widget, the update checks and the script compression test.
 
 A capture made from an admin screen carries `localhost` in its `product_url`, which
 is cosmetic here and pinned properly by the Integration snapshots.
@@ -527,13 +542,6 @@ recognising. The tell for all of them: the browser is on a Chrome error page, or
 the assertion fails on a number that is right for a smaller cart than the row
 asked for.
 
-- **A cart that loses items.** WooCommerce saves the session with
-  `INSERT ... ON DUPLICATE KEY UPDATE`, which is only an update when a unique index
-  on `session_key` exists. The MySQL schema has one, its SQLite translation does
-  not, so every save appended a row and reads picked whichever came first.
-  `_mu-plugins/04-woocommerce-sessions-upsert.php` creates the index on every
-  request, because WPDb reloads the dump before each test and would otherwise drop
-  it.
 - **A site that stops answering a few tests in.** The built-in server serves one
   connection per worker, and a browser opens several per host while the tunnel parks
   its own keep-alives. Hence `workers: 24` and `pageload_timeout: 45` in
@@ -647,8 +655,9 @@ it. The gate is a backstop for mistakes, not the control.
 | `tests/Support/Traits/CanDriveE2EOrderManagement.php` | The E2E wp-admin flow: order screen, KOM metabox, refunds. |
 | `tests/Support/Data/TestProducts.php`, `TestTaxRates.php` | The SKUs and rates the E2E rows refer to. |
 | `tests/Support/Data/snapshots/` | The request body fixtures. Regenerate with `composer test:integration:snapshots`. |
-| `tests/Support/Data/dump.sql` | The fixture WPDb restores before each E2E test. Generated, carries no credentials. |
+| `tests/Support/Data/dump.sql` | The fixture WPDb restores before each E2E test. Built per run by `DumpBuilder`, gitignored, never uploaded. |
 | `tests/Support/Fakes/` | `SubscriptionsRegistry` (what the `wcs_*` stubs answer) and `SubscriptionOrder` (the `WC_Subscription` stand-in). |
+| `tests/Support/Extension/DumpBuilder.php` | Builds `dump.sql` from a clean install before the EndToEnd suite. |
 | `tests/Support/Extension/NgrokController.php` | Starts, health checks and stops the ngrok tunnel. |
 | `tests/Support/Extension/ArtifactReporter.php` | Attaches screenshot, page source, console log and network summary to failed E2E tests. |
 | `tests/Support/Extension/WordPressLogReporter.php` | Clears `debug.log` and `wc-logs/` per suite; attaches each test's own slice of them. |
@@ -657,15 +666,13 @@ it. The gate is a backstop for mistakes, not the control.
 | `tests/_mu-plugins/01-klarna-public-url.php` | Keeps the site local for the browser and public for Klarna, in both directions. |
 | `tests/_mu-plugins/02-klarna-test-credentials.php` | Overlays KP settings with env-var credentials. |
 | `tests/_mu-plugins/03-klarna-filter-payment-categories.php` | Narrows KP's payment categories to `pay_later`. |
-| `tests/_mu-plugins/04-woocommerce-sessions-upsert.php` | Creates the `session_key` unique index SQLite drops. |
 | `tests/_mu-plugins/05-klarna-test-admin-password.php` | Resets the admin password from `WORDPRESS_ADMIN_PASSWORD`. |
 | `tests/_mu-plugins/06-admin-screens-offline.php` | Drops the wp-admin requests that never answer here. |
-| `tests/_support_scripts/install-test-env.php` | Idempotent WP scaffold, runs on `composer install`. |
-| `tests/_support_scripts/regenerate-dump.sh` | Rebuilds `dump.sql` from a clean install. |
-| `tests/_support_scripts/strip-actionscheduler-inserts.php` | Strips Action Scheduler data rows from the dump, whose serialized payloads SQLite cannot round-trip. |
+| `tests/_support_scripts/install-test-env.php` | Starts MySQL and does the idempotent WP scaffold, runs on `composer install`. With `--fresh`, reinstalls the E2E site's database. |
+| `tests/_support_scripts/build-dump.sh`, `seed-dump-site.php` | Build `dump.sql` from a clean install, seeded with the store, product and KP settings. |
 | `tests/_support_scripts/verify-no-secrets.php` | The leak gate: fails the build and deletes the report if a credential survived. |
 | `tests/_support_scripts/generate-report.sh` | Renders the Allure report from whichever suite results exist, then runs the gate. |
-| `tests/_plugins/`, `tests/_themes/` | WooCommerce, SQLite Database Integration and Storefront, symlinked into the install. |
+| `tests/_plugins/`, `tests/_themes/` | WooCommerce and Storefront, symlinked into the install. |
 
 ## Troubleshooting
 

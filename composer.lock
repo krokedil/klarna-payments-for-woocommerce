@@ -4,7 +4,7 @@
 		"Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
 		"This file is @generated automatically"
 	],
-	"content-hash": "c72defda6bd53a206bb00c9766474a39",
+	"content-hash": "a16c3ae7d8658c4fdae214a6920f5c38",
 	"packages": [
 		{
 			"name": "firebase/php-jwt",
@@ -7285,24 +7285,6 @@
 				}
 			],
 			"time": "2026-07-27T11:53:23+00:00"
-		},
-		{
-			"name": "wpackagist-plugin/sqlite-database-integration",
-			"version": "2.2.23",
-			"source": {
-				"type": "svn",
-				"url": "https://plugins.svn.wordpress.org/sqlite-database-integration/",
-				"reference": "tags/2.2.23"
-			},
-			"dist": {
-				"type": "zip",
-				"url": "https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.23.zip"
-			},
-			"require": {
-				"composer/installers": "^1.0 || ^2.0"
-			},
-			"type": "wordpress-plugin",
-			"homepage": "https://wordpress.org/plugins/sqlite-database-integration/"
 		},
 		{
 			"name": "wpackagist-plugin/woocommerce",
