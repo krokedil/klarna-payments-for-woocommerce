@@ -66,13 +66,17 @@ EndToEnd only:
 2. Install dependencies:
 
    ```bash
-   composer install   # scaffolds tests/_wordpress/ via post-autoload-dump-dev
+   composer install
+   composer test:setup   # starts MySQL and scaffolds tests/_wordpress/
    ```
+
+   Every `composer test:*` command runs `test:setup` first, so the second line is
+   only needed before running `codecept` by hand.
 
 `assets/` is committed, so a fresh clone needs no `npm run build`.
 
 A checkout that ran the earlier SQLite setup is moved over by the next
-`composer install` or `composer test:setup`: `install-test-env.php` removes the SQLite
+`composer test:setup`, or any `composer test:*` command: `install-test-env.php` removes the SQLite
 `db.php` drop-in and `wp-config.php` and configures the install against MySQL.
 
 ### The E2E database fixture is built per run
@@ -668,7 +672,7 @@ it. The gate is a backstop for mistakes, not the control.
 | `tests/_mu-plugins/03-klarna-filter-payment-categories.php` | Narrows KP's payment categories to `pay_later`. |
 | `tests/_mu-plugins/05-klarna-test-admin-password.php` | Resets the admin password from `WORDPRESS_ADMIN_PASSWORD`. |
 | `tests/_mu-plugins/06-admin-screens-offline.php` | Drops the wp-admin requests that never answer here. |
-| `tests/_support_scripts/install-test-env.php` | Starts MySQL and does the idempotent WP scaffold, runs on `composer install`. With `--fresh`, reinstalls the E2E site's database. |
+| `tests/_support_scripts/install-test-env.php` | Starts MySQL and does the idempotent WP scaffold, run by `composer test:setup`. With `--fresh`, reinstalls the E2E site's database. |
 | `tests/_support_scripts/build-dump.sh`, `seed-dump-site.php` | Build `dump.sql` from a clean install, seeded with the store, product and KP settings. |
 | `tests/_support_scripts/verify-no-secrets.php` | The leak gate: fails the build and deletes the report if a credential survived. |
 | `tests/_support_scripts/generate-report.sh` | Renders the Allure report from whichever suite results exist, then runs the gate. |

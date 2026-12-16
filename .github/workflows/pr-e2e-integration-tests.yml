@@ -119,7 +119,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q libaio1t64
 
       - name: Install Composer dependencies
-        # The post-autoload-dump hook fires here and provisions tests/_wordpress/.
+        # Dependencies only: each composer test:* step below provisions tests/_wordpress/ itself.
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Install ngrok

@@ -3,10 +3,11 @@
  * Sets up the test WordPress install, and with `--fresh` reinstalls the site's tables.
  * Idempotent: every step short-circuits if the work is already done.
  *
- * Runs from Composer's `post-autoload-dump-dev` hook rather than a Codeception
- * bootstrap, because wp-browser's Symlinker runs on MODULE_INIT and refuses to
- * continue unless WordPress is already extracted and configured. For the same reason
- * it starts the MySQL server itself; MysqlServerController then finds it running.
+ * Runs from `composer test:bootstrap`, which every `composer test:*` command calls
+ * through `test:setup`, rather than from a Codeception bootstrap, because wp-browser's
+ * Symlinker runs on MODULE_INIT and refuses to continue unless WordPress is already
+ * extracted and configured. For the same reason it starts the MySQL server itself;
+ * MysqlServerController then finds it running.
  */
 
 use lucatume\WPBrowser\ManagedProcess\MysqlServer;

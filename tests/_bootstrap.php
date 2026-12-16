@@ -3,7 +3,7 @@
  * Shared test bootstrap, required by tests/EndToEnd/_bootstrap.php.
  *
  * Runs at SUITE_INIT, which is too late to scaffold WordPress, so the install lives in
- * composer's post-autoload-dump-dev hook. What stays here: a sentinel so the file is safe
+ * tests/_support_scripts/install-test-env.php, run by `composer test:setup`. What stays here: a sentinel so the file is safe
  * to require twice, syncing tests/_mu-plugins/ into the install, and pinning the site URL.
  */
 
