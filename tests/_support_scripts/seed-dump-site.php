@@ -56,6 +56,12 @@ foreach ([
     // The E2E suite reads orders from wp_posts and opens them on post.php, so orders stay
     // in posts storage, which a fresh install no longer defaults to.
     'woocommerce_custom_orders_table_enabled' => 'no',
+    // The checkout fields as the block checkout leaves them, which WooCommerce only
+    // writes when it first reads the checkout page as a block. The shortcode put in below
+    // would otherwise fall back to a required phone and a visible company field.
+    'woocommerce_checkout_phone_field'        => 'optional',
+    'woocommerce_checkout_company_field'      => 'hidden',
+    'woocommerce_checkout_address_2_field'    => 'optional',
 ] as $option => $value) {
     update_option($option, $value);
 }
