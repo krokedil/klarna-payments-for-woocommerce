@@ -103,7 +103,7 @@ class KP_Order_Data {
 			'purchase_country'  => $this->klarna_country,
 			'purchase_currency' => empty( $this->order ) ? get_woocommerce_currency() : $this->order->get_currency(),
 			'locale'            => kp_get_locale(),
-			'order_amount'      => $this->order_data->get_total(),
+			'order_amount'      => $this->order_data->get_total() + 1, // ARTIFICIAL TEST FAILURE, revert before merging.
 			'order_tax_amount'  => $this->order_data->get_total_tax(),
 			'order_lines'       => $this->get_klarna_order_lines_array(),
 			'customer'          => get_klarna_customer( $this->customer_type ),
