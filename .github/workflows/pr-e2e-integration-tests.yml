@@ -142,9 +142,11 @@ jobs:
       - name: Integration tests
         run: composer test:integration
 
+      # Straight to codecept rather than composer test:e2e, whose dev:stop would stop the
+      # MySQL server the steps above started, only for test:setup to start another.
       - name: E2E tests
         if: env.RUN_E2E == 'true'
-        run: composer test:e2e
+        run: vendor/bin/codecept run EndToEnd --xml report-endtoend.xml
 
       - name: Note skipped E2E
         if: env.RUN_E2E != 'true'

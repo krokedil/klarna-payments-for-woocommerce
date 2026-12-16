@@ -63,6 +63,17 @@ try {
         $_ENV['LD_LIBRARY_PATH'] = $_SERVER['LD_LIBRARY_PATH'] = $libPath;
     }
 
+    // `composer dev:stop` only signals the server, which then takes a while to shut down,
+    // so a new one started on the same data directory right away can collide with it.
+    // Wait for the old one to let go of its socket lock first.
+    $socketLock = $serverDir . '/mysql.sock.lock';
+    $oldPid     = is_file($socketLock) ? (int) preg_replace('/\D/', '', (string) file_get_contents($socketLock)) : 0;
+    $deadline   = time() + 60;
+    while ($oldPid > 0 && time() < $deadline && 0 === (int) shell_exec('kill -0 ' . $oldPid . ' 2>/dev/null; echo $?')) {
+        echo "Waiting for the previous MySQL server (PID {$oldPid}) to shut down...\n";
+        sleep(1);
+    }
+
     $server = new MysqlServer($serverDir, (int) $dbPort, $db['name'], $db['user'], $db['password']);
     $server->start();
 }
