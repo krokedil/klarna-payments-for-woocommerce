@@ -715,8 +715,6 @@ class OrderManagementTest extends IntegrationTestCase {
 	/** @return array<string, array{0: string, 1: array, 2: string}> */
 	public function provide_rest_line_changes_klarna_cannot_take(): array {
 		return [
-			'order is processing'              => [ 'processing', [], 'klarna_order_not_editable_status' ],
-			'moving the order to completed'    => [ 'none', [ 'status' => 'completed' ], 'klarna_order_not_editable_status' ],
 			'klarna order is already captured' => [ 'captured', [], 'klarna_order_already_captured' ],
 		];
 	}
@@ -760,16 +758,35 @@ class OrderManagementTest extends IntegrationTestCase {
 		$this->assertKlarnaRequestCount( 1, '/authorization' );
 	}
 
-	public function test_a_rest_line_change_may_put_the_order_on_hold_in_the_same_request(): void {
+	/**
+	 * The REST API needs no on-hold status to change an order, so neither does the Klarna sync.
+	 *
+	 * @dataProvider provide_order_statuses_for_rest_line_changes
+	 */
+	public function test_a_rest_line_change_updates_klarna_whatever_the_order_status( string $status, array $body ): void {
 		$order = $this->haveOrderFor( 'update' );
-		$this->applyGuard( $order, 'processing' );
+		$order->set_status( $status );
+		$order->save();
+		$this->willRetrieveKlarnaOrder();
 		$this->willRetrieveKlarnaOrder();
 		$this->willSucceed( 'update' );
 
-		$response = $this->putOrder( $order, [ 'status' => 'on-hold', 'line_items' => [ $this->lineChange( $order, 3 ) ] ] );
+		$response = $this->putOrder( $order, array_merge( [ 'line_items' => [ $this->lineChange( $order, 3 ) ] ], $body ) );
 
 		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'updated', $response->get_headers()['X-Klarna-Order-Sync'] ?? null );
 		$this->assertKlarnaRequestCount( 1, '/authorization' );
+		$this->assertOrderHasNote( $order, 'Klarna order updated.' );
+	}
+
+	/** @return array<string, array{0: string, 1: array}> */
+	public function provide_order_statuses_for_rest_line_changes(): array {
+		return [
+			'processing'                    => [ 'processing', [] ],
+			'on-hold'                       => [ 'on-hold', [] ],
+			'processing, put on hold'       => [ 'processing', [ 'status' => 'on-hold' ] ],
+			'on-hold, moved to processing'  => [ 'on-hold', [ 'status' => 'processing' ] ],
+		];
 	}
 
 	/**

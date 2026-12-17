@@ -323,10 +323,11 @@ class OrderManagement {
 	 * @param int   $order_id Order ID.
 	 * @param array $items Order items.
 	 * @param bool  $action If this was triggered by an action.
+	 * @param bool  $any_status Whether to skip the allowed order status check, as for REST API changes.
 	 *
 	 * @return \WP_Error|null Returns true if updating was successful or a \WP_Error object if not.
 	 */
-	public function update_klarna_order_items( $order_id, $items, $action = false ) {
+	public function update_klarna_order_items( $order_id, $items, $action = false, $any_status = false ) {
 		$options = $this->settings->get_settings( $order_id );
 		$order   = wc_get_order( $order_id );
 
@@ -372,8 +373,8 @@ class OrderManagement {
 				return new \WP_Error( 'not_paid', 'Order has not been paid.' );
 			}
 
-			// Changes are only possible if order is an allowed order status.
-			if ( ! in_array( $order->get_status(), $this->get_allowed_update_statuses(), true ) ) {
+			// Changes are only possible if order is an allowed order status, except through the REST API.
+			if ( ! $any_status && ! in_array( $order->get_status(), $this->get_allowed_update_statuses(), true ) ) {
 				return new \WP_Error( 'not_allowed_status', 'Order is not in allowed status.' );
 			}
 

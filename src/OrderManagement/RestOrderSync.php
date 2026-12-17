@@ -66,21 +66,6 @@ class RestOrderSync {
 			);
 		}
 
-		$status           = ! empty( $request['status'] ) ? preg_replace( '/^wc-/', '', $request['status'] ) : $order->get_status();
-		$allowed_statuses = $this->order_management->get_allowed_update_statuses();
-		if ( ! in_array( $status, $allowed_statuses, true ) ) {
-			return new \WP_Error(
-				'klarna_order_not_editable_status',
-				sprintf(
-					/* translators: [developer-facing]. 1: Order status, 2: Comma-separated list of allowed order statuses. */
-					__( 'The order lines cannot be changed while the order status is "%1$s". Klarna order lines can only be changed in these statuses: %2$s.', 'klarna-payments-for-woocommerce' ),
-					$status,
-					implode( ', ', $allowed_statuses )
-				),
-				array( 'status' => 400 )
-			);
-		}
-
 		return $this->validate_klarna_order_status( $order );
 	}
 
@@ -132,7 +117,7 @@ class RestOrderSync {
 			return;
 		}
 
-		$result = $this->order_management->update_klarna_order_items( $order->get_id(), array() );
+		$result = $this->order_management->update_klarna_order_items( $order->get_id(), array(), false, true );
 
 		$this->results[ $order->get_id() ] = is_wp_error( $result ) ? $result : true;
 	}
