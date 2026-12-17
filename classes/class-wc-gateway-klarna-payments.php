@@ -378,6 +378,18 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		}
 		// Check if the order was created using WooCommerce blocks.
 		if ( kp_is_wc_blocks_order( $order ) ) {
+			// POC: the block sends this flag when it rendered the widget inline and will authorize in the popup itself.
+			// The Store API puts the payment method data in $_POST, so filter_input() does not see it.
+			$inline_flow = isset( $_POST['kp_blocks_inline'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['kp_blocks_inline'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The Store API verifies its own nonce.
+
+			if ( $inline_flow && 'redirect' !== $this->get_option( 'checkout_flow', 'popout' ) ) {
+				$result = $this->process_checkout_order( $order );
+
+				// The Store API casts each payment detail to a string, and the block reads the address from its own state.
+				unset( $result['addresses'], $result['payload'] );
+				return $result;
+			}
+
 			return $this->process_blocks_order( $order );
 		}
 

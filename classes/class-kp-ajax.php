@@ -50,6 +50,7 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 				'kp_wc_get_unavailable_features'   => false, // Settings screen only. Never registered for logged out requests.
 				'kp_wc_set_interoperability_token' => true,
 				'kp_wc_get_interoperability_data'  => true,
+				'kp_wc_blocks_session'             => true,
 			);
 			foreach ( $ajax_events as $ajax_event => $nopriv ) {
 				add_action( 'wp_ajax_woocommerce_' . $ajax_event, array( __CLASS__, $ajax_event ) );
@@ -133,6 +134,39 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 					wp_send_json_error( $order->get_cancel_order_url_raw() );
 					break;
 			}
+		}
+
+		/**
+		 * Creates or updates the Klarna session for the current cart, for the inline flow in the checkout block.
+		 *
+		 * The Store API requests of the checkout block are not checkout page requests, so the session is never
+		 * kept in sync with the cart by them. The block calls this whenever the cart totals or the address change.
+		 *
+		 * @return void
+		 */
+		public static function kp_wc_blocks_session() {
+			check_ajax_referer( 'kp_wc_blocks_session', 'nonce' );
+
+			// Lets kp_is_checkout_page() pass, so the session logic treats this as the checkout.
+			wc_maybe_define_constant( 'WOOCOMMERCE_CHECKOUT', true );
+
+			if ( ! WC()->cart || WC()->cart->is_empty() ) {
+				wp_send_json_error( 'empty_cart' );
+			}
+
+			// Calculating the totals creates or updates the session through woocommerce_after_calculate_totals.
+			WC()->cart->calculate_totals();
+			$session = KP_WC()->session->get_session();
+
+			if ( is_wp_error( $session ) || empty( $session ) ) {
+				wp_send_json_error( is_wp_error( $session ) ? kp_extract_error_message( $session ) : 'no_session' );
+			}
+
+			wp_send_json_success(
+				array(
+					'client_token' => KP_WC()->session->get_klarna_client_token(),
+				)
+			);
 		}
 
 		/**

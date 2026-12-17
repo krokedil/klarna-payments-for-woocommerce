@@ -32,9 +32,27 @@ class KlarnaPayments extends AbstractPaymentMethodType {
 		$this->settings = get_option( 'woocommerce_klarna_payments_settings', array() );
 		$assets_path    = dirname( __DIR__, 2 ) . '/build/payment.asset.php';
 		if ( file_exists( $assets_path ) ) {
-			$assets = require $assets_path;
-			wp_register_script( 'klarna-payments-block', WC_KLARNA_PAYMENTS_PLUGIN_URL . '/blocks/build/payment.js', $assets['dependencies'], $assets['version'], true );
+			$assets       = require $assets_path;
+			$dependencies = $assets['dependencies'];
+
+			// The inline flow renders the widget with the Klarna Web SDK, so it has to be on the page.
+			if ( $this->is_inline_flow() ) {
+				$dependencies[] = \KP_Assets::KP_SCRIPT_HANDLE;
+			}
+
+			wp_register_script( 'klarna-payments-block', WC_KLARNA_PAYMENTS_PLUGIN_URL . '/blocks/build/payment.js', $dependencies, $assets['version'], true );
 		}
+	}
+
+	/**
+	 * Whether the block renders the Klarna widget inline and authorizes in the popup, instead of redirecting to the HPP.
+	 *
+	 * POC: follows the existing checkout flow setting, so "redirect" keeps the HPP.
+	 *
+	 * @return bool
+	 */
+	private function is_inline_flow() {
+		return 'redirect' !== $this->get_setting( 'checkout_flow', 'popout' );
 	}
 
 	/**
@@ -95,6 +113,14 @@ class KlarnaPayments extends AbstractPaymentMethodType {
 				apply_filters( 'kp_blocks_logo', WC_KLARNA_PAYMENTS_PLUGIN_URL . '/assets/img/klarna-logo.svg' ),
 			'orderbuttonlabel' => WC_Klarna_Payments::get_pay_button_label(),
 			'features'         => $features,
+			'inline'           => $this->is_inline_flow(),
+			'sessionurl'       => \WC_AJAX::get_endpoint( 'kp_wc_blocks_session' ),
+			'sessionnonce'     => wp_create_nonce( 'kp_wc_blocks_session' ),
+			'placeorderurl'    => \WC_AJAX::get_endpoint( 'kp_wc_place_order' ),
+			'placeordernonce'  => wp_create_nonce( 'kp_wc_place_order' ),
+			'authfailedurl'    => \WC_AJAX::get_endpoint( 'kp_wc_auth_failed' ),
+			'authfailednonce'  => wp_create_nonce( 'kp_wc_auth_failed' ),
+			'customertype'     => klarna_get_customer_type( $this->get_setting( 'customer_type', 'b2c' ) ),
 		);
 	}
 }
