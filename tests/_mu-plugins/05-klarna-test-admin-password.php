@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: KP Tests, admin password from the environment
- * Description: Resets the admin password to WORDPRESS_ADMIN_PASSWORD at request time, so the committed dump carries a placeholder rather than a real credential.
+ * Description: Resets the admin password to WORDPRESS_ADMIN_PASSWORD at request time, so the password the suite logs in with never has to be in a committed file.
  *
  * The site is reachable over the public ngrok tunnel while the suite runs, so the
  * password the browser logs in with cannot be the one in the dump. Applied here
