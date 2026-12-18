@@ -56,6 +56,11 @@ class PaymentStateCompleted extends Handler {
 
 		$order = $this->get_wc_order_by_payment_request_id( $payment_request_id );
 
+		// A redirect URL is only stored once a completed notification has been handled, which an acquiring partner that confirms later leaves pending.
+		if ( ! $this->awaits_payment( $order ) || ! empty( $order->get_meta( '_kec_redirect_url' ) ) ) {
+			return $this->ignore_handled_order( 'completed', $order );
+		}
+
 		// Stop the cart from rebuilding the order, then read it back so the amount check sees what is stored.
 		OneStepCheckout::lock_order( $order );
 		$order = wc_get_order( $order->get_id() );
@@ -76,6 +81,39 @@ class PaymentStateCompleted extends Handler {
 			return null;
 		}
 
+		try {
+			$redirect_url = $this->place_order( $order, $interoperability_token, $payload );
+		} catch ( \Throwable $e ) {
+			// Klarna resending the notification would only fail the same way, so the failure is recorded on the order and answered as handled.
+			$this->hold_failed_order( $order, $e );
+			return null;
+		}
+
+		$order->update_meta_data( '_kec_redirect_url', $redirect_url );
+		$order->save();
+
+		Logger::log(
+			'Completed payment processed',
+			array(
+				'order_status' => $order->get_status(),
+				'has_redirect' => ! empty( $redirect_url ),
+			),
+			$order
+		);
+
+		return null;
+	}
+
+	/**
+	 * Place the order with the acquiring partner, or hand it to kec_process_order when no integration handles it.
+	 *
+	 * @param \WC_Order $order                  The WooCommerce order.
+	 * @param string    $interoperability_token The Klarna interoperability token.
+	 * @param array     $payload                The payload from the notification.
+	 *
+	 * @return string The URL to send the waiting customer to.
+	 */
+	protected function place_order( $order, $interoperability_token, $payload ) {
 		$redirect_url           = $order->get_checkout_order_received_url();
 		$interoperability_data  = $this->get_interoperability_data( $order );
 		$ap_partner_integration = $this->get_acquiring_partner_integration();
@@ -108,19 +146,37 @@ class PaymentStateCompleted extends Handler {
 			do_action( 'kec_process_order', $order, $interoperability_token, $interoperability_data, $payload['state'], $payload );
 		}
 
-		$order->update_meta_data( '_kec_redirect_url', $redirect_url );
+		return $redirect_url;
+	}
+
+	/**
+	 * Record an order that could not be placed after Klarna completed the payment, and let the waiting customer move on.
+	 *
+	 * @param \WC_Order  $order The WooCommerce order.
+	 * @param \Throwable $error Why the order could not be placed.
+	 *
+	 * @return void
+	 */
+	protected function hold_failed_order( $order, $error ) {
+		Logger::warning( 'Order could not be placed after the payment was completed, the order is held', array( 'error' => $error->getMessage() ), $order );
+
+		// Read back what the integration may have saved before it failed, so a payment it did record is not overwritten.
+		$order = wc_get_order( $order->get_id() );
+
+		/* translators: [merchant-facing]. */
+		$note = __( 'Klarna Express Checkout: the customer completed the payment, but the order could not be placed with the payment provider. Verify the payment in your Klarna or payment provider portal before processing the order.', 'klarna-payments-for-woocommerce' );
+
+		if ( $this->awaits_payment( $order ) ) {
+			$order->update_status( 'on-hold', $note );
+		} else {
+			$order->add_order_note( $note );
+		}
+
+		if ( empty( $order->get_meta( '_kec_redirect_url' ) ) ) {
+			$order->update_meta_data( '_kec_redirect_url', $order->get_checkout_order_received_url() );
+		}
+
 		$order->save();
-
-		Logger::log(
-			'Completed payment processed',
-			array(
-				'order_status' => $order->get_status(),
-				'has_redirect' => ! empty( $redirect_url ),
-			),
-			$order
-		);
-
-		return null;
 	}
 
 	/**
