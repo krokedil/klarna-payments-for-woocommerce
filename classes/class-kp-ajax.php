@@ -226,7 +226,10 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 				return (string) $klarna_session_id;
 			}
 
-			return 'visitor-' . substr( wp_hash( (string) WC_Geolocation::get_ip_address() ), 0, 12 );
+			// Only the address the connection came from: forwarding headers are set by the caller, and a new value in them would be a new budget.
+			$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an IP address.
+
+			return 'visitor-' . substr( wp_hash( $remote_addr ), 0, 12 );
 		}
 
 		/**

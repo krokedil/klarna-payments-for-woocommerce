@@ -114,6 +114,28 @@ class AjaxLoggingTest extends IntegrationTestCase {
 		$this->assertNotSame( $label, \KP_AJAX::log_js_identity( null ), 'A different caller gets a different label.' );
 	}
 
+	/**
+	 * Forwarding headers are whatever the caller sends, so a new value in them must not buy a new budget.
+	 */
+	public function test_a_caller_cannot_renew_their_budget_with_forwarding_headers(): void {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.40';
+
+		for ( $i = 0; $i < \KP_AJAX::LOG_JS_MAX_MESSAGES; $i++ ) {
+			$_SERVER['HTTP_X_FORWARDED_FOR'] = "198.51.100.{$i}";
+			$_SERVER['HTTP_X_REAL_IP']       = "198.51.100.{$i}";
+			\KP_AJAX::log_js_budget_spent( null );
+		}
+
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.200';
+		$_SERVER['HTTP_X_REAL_IP']       = '198.51.100.200';
+
+		$spent = \KP_AJAX::log_js_budget_spent( null );
+
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_X_REAL_IP'] );
+
+		$this->assertTrue( $spent );
+	}
+
 	public function test_one_session_cannot_spend_another_sessions_budget(): void {
 		for ( $i = 0; $i < \KP_AJAX::LOG_JS_MAX_MESSAGES; $i++ ) {
 			\KP_AJAX::log_js_budget_spent( 'sess-noisy' );
