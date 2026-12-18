@@ -1,0 +1,4 @@
+Type: Fix
+Needs Documentation: no
+
+A repeated Klarna Express Checkout notification no longer changes an order that is already paid or handled, and an expired payment no longer cancels a paid order. If the order can't be placed with the payment provider, it is put on hold with a note instead of Klarna resending the notification.

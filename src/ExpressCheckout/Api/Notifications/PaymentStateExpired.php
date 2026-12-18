@@ -42,6 +42,10 @@ class PaymentStateExpired extends Handler {
 
 		$order = $this->get_wc_order_by_payment_request_id( $payment_request_id );
 
+		if ( ! $this->awaits_payment( $order ) ) {
+			return $this->ignore_handled_order( 'expired', $order );
+		}
+
 		$order->update_status( 'cancelled', __( 'Order cancelled due to expired payment request.', 'klarna-payments-for-woocommerce' ) );
 
 		Logger::log( 'Order cancelled, the payment request expired', array(), $order );
