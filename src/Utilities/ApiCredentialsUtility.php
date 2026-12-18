@@ -309,6 +309,21 @@ class ApiCredentialsUtility {
 	}
 
 	/**
+	 * Is any credential set configured for the current mode?
+	 *
+	 * @return bool True if a merchant ID and shared secret are entered for at least one credential set.
+	 */
+	public static function has_any_credentials() {
+		foreach ( array_keys( \KP_Form_Fields::available_countries() ) as $country_code ) {
+			if ( self::has_credentials( self::get_credentials_country_for_market( $country_code ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Get the EU country codes, without the translated names that available_countries also builds.
 	 *
 	 * @return string[] Lowercase country codes.

@@ -62,7 +62,7 @@ class KP_Settings_Page {
 				array(
 					SetupChecks::credentials(
 						function () {
-							return ! empty( ApiCredentialsUtility::get_serviceable_markets() );
+							return ApiCredentialsUtility::has_any_credentials();
 						}
 					),
 					SetupChecks::terms_page(),
