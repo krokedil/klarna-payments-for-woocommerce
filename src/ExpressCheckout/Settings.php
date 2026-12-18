@@ -4,6 +4,7 @@ namespace Krokedil\Klarna\ExpressCheckout;
 
 use Krokedil\Klarna\Features;
 use Krokedil\Klarna\PluginFeatures;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\AdminView;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -204,8 +205,8 @@ class Settings {
 	 * @return array
 	 */
 	public function get_setting_fields() {
-		$created_webhook    = get_option( 'kec_webhook', array() );
-		$webhook_created    = ! empty( $created_webhook );
+		// The gateway builds its fields on every request, and the badge is only shown in the admin.
+		$webhook_status     = is_admin() ? AdminView::overall_status() : 'none';
 		$one_step_available = PluginFeatures::is_available( Features::KEC_ONE_STEP );
 		$two_step_available = PluginFeatures::is_available( Features::KEC_TWO_STEP );
 
@@ -288,13 +289,13 @@ class Settings {
 				'class'       => 'kec-webhook-section',
 				'type'        => 'kp_text_info',
 				// translators: %s is the webhook status badge HTML.
-				'title'       => sprintf( __( 'Webhook %s', 'klarna-payments-for-woocommerce' ), self::webhook_status_badge( $webhook_created ) ),
-				'description' => __( 'For One step Express Checkout to function, Klarna needs to be able to send callbacks to your store. Click the Create Webhook button to create the necessary webhook in Klarna for Express Checkout.', 'klarna-payments-for-woocommerce' ),
+				'title'       => sprintf( __( 'Webhook %s', 'klarna-payments-for-woocommerce' ), self::webhook_status_badge( $webhook_status ) ),
+				'description' => __( 'For One step Express Checkout to function, Klarna needs to be able to send callbacks to your store. Each set of Klarna credentials needs its own webhook. They are created when you save the settings with the One step flow selected, or with the Create Webhook button.', 'klarna-payments-for-woocommerce' ),
 			),
 			'kec_webhook_button' => array(
 				'class'           => 'kec-webhook-section',
 				'type'            => 'kec_webhook_button',
-				'webhook_created' => $webhook_created,
+				'webhook_created' => 'created' === $webhook_status,
 			),
 			'kec_end'            => array(
 				'type'     => 'kp_section_end',
@@ -331,16 +332,22 @@ class Settings {
 	/**
 	 * Get the HTML badge for the webhook status.
 	 *
-	 * @param bool $webhook_created Whether the webhook has been created.
+	 * @param bool|string $status True or 'created' when every set has a webhook, 'partial' when some do.
 	 *
 	 * @return string
 	 */
-	public static function webhook_status_badge( $webhook_created ) {
-		if ( $webhook_created ) {
+	public static function webhook_status_badge( $status ) {
+		$status = true === $status ? 'created' : $status;
+
+		if ( 'created' === $status ) {
 			return '<span class="badge" style="background:#46b450; color:#fff; padding:1px 8px; border-radius:3px; font-size:0.9em; float:right;">' . esc_html__( 'Created', 'klarna-payments-for-woocommerce' ) . '</span>';
-		} else {
-			return '<span class="badge" style="background:#e74c3c; color:#fff; padding:1px 8px; border-radius:3px; font-size:0.9em; float:right;">' . esc_html__( 'Not Created', 'klarna-payments-for-woocommerce' ) . '</span>';
 		}
+
+		if ( 'partial' === $status ) {
+			return '<span class="badge" style="background:#dba617; color:#fff; padding:1px 8px; border-radius:3px; font-size:0.9em; float:right;">' . esc_html__( 'Partially Created', 'klarna-payments-for-woocommerce' ) . '</span>';
+		}
+
+		return '<span class="badge" style="background:#e74c3c; color:#fff; padding:1px 8px; border-radius:3px; font-size:0.9em; float:right;">' . esc_html__( 'Not Created', 'klarna-payments-for-woocommerce' ) . '</span>';
 	}
 
 	/**
@@ -351,40 +358,10 @@ class Settings {
 	 * @return void
 	 */
 	public static function webhook_button( $section ) {
-		$settings_link = KP_WC()->get_setting_link();
-
 		self::maybe_show_messages();
 		self::maybe_show_errors();
-
-		if ( $section['webhook_created'] ) {
-			$simulate_nonce = wp_create_nonce( 'kec_simulate_webhook' );
-			$delete_nonce   = wp_create_nonce( 'kec_delete_webhook' );
-			?>
-			<tr class="kp_settings__text_info <?php echo esc_attr( $section['class'] ); ?>">
-				<td colspan="2" class="forminp" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-					<a style="margin-top: 10px;" href="<?php echo esc_url( "{$settings_link}&kec_action=simulate_webhook&nonce={$simulate_nonce}#klarna-payments-settings-kec_settings" ); ?>" class="button-link">
-						<?php esc_html_e( 'Test Webhook', 'klarna-payments-for-woocommerce' ); ?>
-					</a>
-					<a style="margin-top: 10px;" href="<?php echo esc_url( "{$settings_link}&kec_action=delete_webhook&nonce={$delete_nonce}#klarna-payments-settings-kec_settings" ); ?>" class="button-link button-link-delete">
-						<?php esc_html_e( 'Remove Webhook', 'klarna-payments-for-woocommerce' ); ?>
-					</a>
-				</td>
-			</tr>
-			<?php
-			return;
-		}
-
-		$nonce = wp_create_nonce( 'kec_create_webhook' );
-		?>
-		<tr class="kp_settings__text_info <?php echo esc_attr( $section['class'] ); ?>">
-			<td colspan="2" class="forminp">
-				<p><?php esc_html_e( 'Create the necessary webhook in Klarna for Express Checkout.', 'klarna-payments-for-woocommerce' ); ?></p>
-				<a style="margin-top: 10px;" href="<?php echo esc_url( "{$settings_link}&kec_action=create_webhook&nonce={$nonce}#klarna-payments-settings-kec_settings" ); ?>" class="button button-primary">
-					<?php esc_html_e( 'Create Webhook', 'klarna-payments-for-woocommerce' ); ?>
-				</a>
-			</td>
-		</tr>
-		<?php
+		AdminView::render_notices();
+		AdminView::render( $section );
 	}
 
 	/**

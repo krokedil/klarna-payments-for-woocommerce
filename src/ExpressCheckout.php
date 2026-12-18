@@ -94,7 +94,7 @@ class ExpressCheckout {
 		$this->client_token_parser = new ClientTokenParser( $this->settings );
 		$this->assets              = new Assets( $this->settings, kp_get_locale() );
 		$this->ajax                = new AJAX( $this->client_token_parser );
-		$this->webhook_setup       = new WebhookSetup( $this );
+		$this->webhook_setup       = new WebhookSetup();
 
 		$this->ajax->set_get_payload( array( $this, 'get_payload' ) );
 		$this->ajax->set_finalize_callback( array( $this, 'finalize_callback' ) );

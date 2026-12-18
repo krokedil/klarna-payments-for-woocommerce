@@ -1,3 +1,101 @@
 .woocommerce .kp_settings__section table.form-table tr.kec-webhook-section, .kp_settings__section .kec-webhook-section {
     display: none;
 }
+
+/* The settings page turns every row of its form table into a full width column, nested tables included. */
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks {
+	width: 100%;
+	margin: 10px 0;
+	border-collapse: collapse;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks tr {
+	display: table-row;
+	padding: 0;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks th,
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks td {
+	display: table-cell;
+	width: auto;
+	margin: 0;
+	padding: 10px 12px;
+	vertical-align: top;
+	font-size: 13px;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks th {
+	font-weight: 600;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks td:first-child {
+	width: 35%;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks .kec-webhooks__actions {
+	width: 1%;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.woocommerce .kp_settings__section table.form-table table.kec-webhooks td.kec-webhooks__actions a {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.kec-webhooks__environment {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 0 6px;
+	border-radius: 3px;
+	font-size: 11px;
+	line-height: 18px;
+	vertical-align: middle;
+}
+
+.kec-webhooks__environment--test {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.kec-webhooks__environment--live {
+	background: #46b450;
+	color: #fff;
+}
+
+.kec-webhooks code.kec-webhooks__id {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 2px 4px;
+	font-size: 11px;
+}
+
+.kec-webhooks__detail {
+	display: block;
+	margin-top: 4px;
+	color: #646970;
+	font-size: 12px;
+}
+
+.kec-webhooks code {
+	word-break: break-all;
+}
+
+.kec-webhooks__footer {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+
+.kec-webhooks__notice {
+	padding: 6px 12px;
+}
+
+.kec-webhooks__test--ok {
+	color: #00a32a;
+}
+
+.kec-webhooks__test--failed {
+	color: #d63638;
+}
