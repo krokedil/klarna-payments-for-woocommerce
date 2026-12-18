@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: KP Tests, inject Klarna test credentials
- * Description: Overlays the `woocommerce_klarna_payments_settings` option with credentials read from env vars at request time, so the dump.sql can ship without secrets and credentials can be swapped per-environment (dev/CI) without re-generating the dump.
+ * Description: Overlays the `woocommerce_klarna_payments_settings` option with credentials read from env vars at request time, so the dump.sql that DumpBuilder generates never carries secrets and credentials can be swapped per-environment (dev/CI) without rebuilding the dump.
  *
  * EndToEnd only: codeception.yml hands the credential env vars to the built-in server, so
  * they are absent in the codecept process. The Integration suite sets its own settings per

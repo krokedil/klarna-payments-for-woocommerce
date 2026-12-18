@@ -7,8 +7,8 @@
  * requests that hang rather than answer, its own scripts queue behind, and the driver
  * waits on a screen that has been rendered for a minute. The three offenders:
  *
- * - WooCommerce Admin's /wp-json/wc-admin and /wp-json/wc-analytics burst, whose report
- *   queries use SQL the SQLite translation cannot run (CONCAT_WS, among others).
+ * - WooCommerce Admin's /wp-json/wc-admin and /wp-json/wc-analytics burst of report
+ *   requests on every admin screen.
  * - The dashboard news widget and the update checks, which fetch wordpress.org.
  * - The script compression test, one more admin-ajax round trip per screen.
  *

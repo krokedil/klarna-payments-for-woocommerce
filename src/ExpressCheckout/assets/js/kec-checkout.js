@@ -96,6 +96,12 @@ jQuery(function ($) {
       const orderId = checkoutResult.order_id;
       const orderKey = checkoutResult.order_key;
 
+      // The page load nonce is invalid if an account was created and logged in at checkout.
+      if (checkoutResult.finalize_nonce) {
+        kec_checkout_params.ajax.finalize_callback.nonce =
+          checkoutResult.finalize_nonce;
+      }
+
       payload.billing_address = addresses.billing;
       payload.shipping_address = addresses.shipping;
 

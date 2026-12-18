@@ -296,8 +296,12 @@ class SessionTest extends IntegrationTestCase {
 
 		$this->haveCartWith( [ [ $product, 2 ] ] );
 
+		$placeholders = [ '<product-id>' => $product->get_id() ];
+
+		// The rate id carries the shipping method's instance id, which MySQL does not
+		// reuse after a rolled back test, so it depends on what ran before.
 		if ( 'shipping' === $scenario ) {
-			$this->haveChosenFlatRateShipping( 'SE', '50.00' );
+			$placeholders['<shipping-rate>'] = $this->haveChosenFlatRateShipping( 'SE', '50.00' );
 		}
 
 		if ( 'coupon' === $scenario ) {
@@ -306,7 +310,7 @@ class SessionTest extends IntegrationTestCase {
 
 		$this->resetHttpInterception();
 
-		return [ '<product-id>' => $product->get_id() ];
+		return $placeholders;
 	}
 
 	public function test_the_order_lines_add_up_to_the_order_amount(): void {

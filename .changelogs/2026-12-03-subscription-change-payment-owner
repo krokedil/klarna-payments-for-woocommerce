@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+When a subscription's payment method is changed to Klarna, the new recurring token is only saved if the signed-in customer owns the subscription.
