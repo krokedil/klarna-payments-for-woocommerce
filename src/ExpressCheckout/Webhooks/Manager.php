@@ -41,14 +41,19 @@ class Manager {
 	const LOCK_OPTION = 'kec_webhooks_lock';
 
 	/**
-	 * The transient prefix that marks a test notification as on its way to a webhook.
+	 * The option prefix that marks a test as running on a webhook, with the event ID of its notification.
 	 */
-	const TEST_TRANSIENT_PREFIX = 'kec_webhook_test_';
+	const TEST_PENDING_PREFIX = 'kec_webhook_test_';
 
 	/**
-	 * How long a sent test notification is expected, in seconds. Covers Klarna's first retries.
+	 * How long a test marker counts, in seconds, in case the request that set it never cleared it.
 	 */
 	const TEST_TTL = 600;
+
+	/**
+	 * How long a notification waits for Klarna's answer to the test, in seconds, to learn the test's event ID.
+	 */
+	const TEST_ID_WAIT = 2;
 
 	/**
 	 * The option prefix where the notification controller records a received test.
@@ -233,28 +238,38 @@ class Manager {
 	public static function simulate( $entry, $set, $wait = self::TEST_WAIT ) {
 		$webhook_id = $entry['webhook_id'];
 
-		// Klarna only simulates events the webhook subscribes to. Set the marker first, the test can arrive before the response.
+		// Klarna only simulates events the webhook subscribes to. Set the marker first, so an early test waits for its event ID.
 		delete_option( self::test_received_option( $webhook_id ) );
-		set_transient( self::test_transient( $webhook_id ), time(), self::TEST_TTL );
+		self::set_test_marker( $webhook_id, '' );
 
 		$response = Requests::simulate_webhook( $webhook_id, self::EVENT_TYPES[0], self::EVENT_VERSION, $set );
 
 		if ( is_wp_error( $response ) ) {
-			delete_transient( self::test_transient( $webhook_id ) );
+			delete_option( self::test_marker_option( $webhook_id ) );
 			self::record_test_result( $entry, self::TEST_REFUSED );
 			self::log_failure( 'Test webhook could not be sent', $response, $entry );
 			return $response;
 		}
 
+		$event_id = is_array( $response ) ? (string) ( $response['metadata']['event_id'] ?? '' ) : '';
+
+		// Without the event ID the test cannot be told apart from a real notification.
+		if ( '' === $event_id ) {
+			delete_option( self::test_marker_option( $webhook_id ) );
+			self::record_test_result( $entry, self::TEST_REFUSED );
+			Logger::warning( 'Test webhook sent, but Klarna did not return its event ID', self::context( $entry ) );
+			return new \WP_Error( 'kec_test_no_event_id', __( 'Klarna accepted the test, but did not say which notification it sent, so this site cannot check that it arrived.', 'klarna-payments-for-woocommerce' ) );
+		}
+
+		self::set_test_marker( $webhook_id, $event_id );
 		Logger::log( 'Test webhook sent', self::context( $entry ) );
 
-		$event_id = is_array( $response ) ? ( $response['metadata']['event_id'] ?? '' ) : '';
 		$deadline = microtime( true ) + $wait;
 
 		do {
 			if ( self::test_received( $webhook_id, $event_id ) ) {
 				// Done waiting, so later notifications go to the real handler again.
-				delete_transient( self::test_transient( $webhook_id ) );
+				delete_option( self::test_marker_option( $webhook_id ) );
 				delete_option( self::test_received_option( $webhook_id ) );
 				self::record_test_result( $entry, self::TEST_RECEIVED );
 				return true;
@@ -267,7 +282,7 @@ class Manager {
 			usleep( 500000 );
 		} while ( true );
 
-		delete_transient( self::test_transient( $webhook_id ) );
+		delete_option( self::test_marker_option( $webhook_id ) );
 		self::record_test_result( $entry, self::TEST_NOT_RECEIVED );
 		Logger::warning( 'Test webhook sent by Klarna, but not received by this site in time', self::context( $entry ) );
 
@@ -309,25 +324,33 @@ class Manager {
 	 * @return void
 	 */
 	public static function record_test_received( $webhook_id, $event_id ) {
-		update_option( self::test_received_option( $webhook_id ), '' === $event_id ? 'received' : $event_id, false );
+		update_option( self::test_received_option( $webhook_id ), $event_id, false );
 	}
 
 	/**
 	 * Whether the test notification has arrived. Reads past the request's option cache, another request writes it.
 	 *
 	 * @param string $webhook_id The webhook ID.
-	 * @param string $event_id   The event ID Klarna returned for the test, or empty if it returned none.
+	 * @param string $event_id   The event ID Klarna returned for the test.
 	 *
 	 * @return bool
 	 */
 	private static function test_received( $webhook_id, $event_id ) {
-		$option = self::test_received_option( $webhook_id );
+		return self::read_fresh_option( self::test_received_option( $webhook_id ) ) === $event_id;
+	}
+
+	/**
+	 * Read an option another request may have just written, past this request's option cache.
+	 *
+	 * @param string $option The option name.
+	 *
+	 * @return mixed The value, or an empty string if the option does not exist.
+	 */
+	private static function read_fresh_option( $option ) {
 		wp_cache_delete( $option, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 
-		$received = get_option( $option, '' );
-
-		return '' !== $received && ( '' === $event_id || $event_id === $received );
+		return get_option( $option, '' );
 	}
 
 	/**
@@ -342,25 +365,70 @@ class Manager {
 	}
 
 	/**
-	 * Whether a test notification was recently sent to a webhook.
+	 * Whether a notification is the test sent from the settings page, matched on its event ID.
 	 *
-	 * @param string $webhook_id The webhook ID.
+	 * A notification that arrives before Klarna has answered the test waits briefly for the test's event ID.
+	 *
+	 * @param string $webhook_id The webhook ID in the notification.
+	 * @param string $event_id   The event ID in the notification.
+	 * @param int    $wait       The seconds to wait for the test's event ID.
 	 *
 	 * @return bool
 	 */
-	public static function is_test_pending( $webhook_id ) {
-		return ! empty( $webhook_id ) && false !== get_transient( self::test_transient( $webhook_id ) );
+	public static function is_test_notification( $webhook_id, $event_id, $wait = self::TEST_ID_WAIT ) {
+		if ( '' === (string) $webhook_id || '' === (string) $event_id ) {
+			return false;
+		}
+
+		$deadline = microtime( true ) + $wait;
+
+		do {
+			$marker = self::read_fresh_option( self::test_marker_option( $webhook_id ) );
+
+			if ( ! is_array( $marker ) || ( $marker['expires'] ?? 0 ) < time() ) {
+				return false;
+			}
+
+			if ( '' !== ( $marker['event_id'] ?? '' ) ) {
+				return $marker['event_id'] === (string) $event_id;
+			}
+
+			if ( microtime( true ) >= $deadline ) {
+				return false;
+			}
+
+			usleep( 100000 );
+		} while ( true );
 	}
 
 	/**
-	 * Get the name of the transient that marks a test notification for a webhook.
+	 * Mark a test as running on a webhook.
+	 *
+	 * @param string $webhook_id The webhook ID.
+	 * @param string $event_id   The event ID of the test notification, or empty until Klarna has answered.
+	 *
+	 * @return void
+	 */
+	private static function set_test_marker( $webhook_id, $event_id ) {
+		update_option(
+			self::test_marker_option( $webhook_id ),
+			array(
+				'event_id' => $event_id,
+				'expires'  => time() + self::TEST_TTL,
+			),
+			false
+		);
+	}
+
+	/**
+	 * Get the name of the option that marks a test as running on a webhook.
 	 *
 	 * @param string $webhook_id The webhook ID.
 	 *
 	 * @return string
 	 */
-	private static function test_transient( $webhook_id ) {
-		return self::TEST_TRANSIENT_PREFIX . md5( $webhook_id );
+	private static function test_marker_option( $webhook_id ) {
+		return self::TEST_PENDING_PREFIX . md5( $webhook_id );
 	}
 
 	/**

@@ -146,7 +146,7 @@ class Notifications extends Controller {
 				return $this->success_response();
 			}
 
-			if ( $this->is_test_notification( $meta_data, $payment_request_id ) ) {
+			if ( Manager::is_test_notification( $meta_data['webhook_id'] ?? '', (string) ( $meta_data['event_id'] ?? '' ) ) ) {
 				Logger::log(
 					'Test notification received',
 					array(
@@ -187,35 +187,6 @@ class Notifications extends Controller {
 			$this->release_notification( $notification_id );
 			return new \WP_REST_Response( array( 'error' => $e->getMessage() ), 500 );
 		}
-	}
-
-	/**
-	 * Whether a notification is the test sent from the settings page, and not about a real order.
-	 *
-	 * @param array  $meta_data          The notification metadata.
-	 * @param string $payment_request_id The payment request ID in the payload.
-	 *
-	 * @return bool
-	 */
-	private function is_test_notification( $meta_data, $payment_request_id ) {
-		if ( ! Manager::is_test_pending( $meta_data['webhook_id'] ?? '' ) ) {
-			return false;
-		}
-
-		if ( empty( $payment_request_id ) ) {
-			return true;
-		}
-
-		$orders = wc_get_orders(
-			array(
-				'limit'      => 1,
-				'return'     => 'ids',
-				'meta_key'   => '_kec_payment_request_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value' => $payment_request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			)
-		);
-
-		return empty( $orders );
 	}
 
 	/**

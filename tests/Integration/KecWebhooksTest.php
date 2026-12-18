@@ -32,7 +32,7 @@ class KecWebhooksTest extends IntegrationTestCase {
 		delete_option( Registry::UNKNOWN_OPTION );
 		delete_option( Registry::LEGACY_WEBHOOK_OPTION );
 		delete_option( Registry::LEGACY_SIGNING_KEY_OPTION );
-		delete_transient( Manager::TEST_TRANSIENT_PREFIX . md5( 'webhook-se' ) );
+		delete_option( Manager::TEST_PENDING_PREFIX . md5( 'webhook-se' ) );
 		delete_option( Manager::TEST_RECEIVED_PREFIX . md5( 'webhook-se' ) );
 	}
 
@@ -308,7 +308,7 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->haveLoggingEnabled();
 		$this->haveRegisteredWebhook();
 		$this->willRespondWith( [ 'metadata' => [ 'event_id' => 'event-test' ] ], 202, '/simulate' );
-		$delivered = $this->deliverNotificationWhenKlarnaIsAsked( 'event-test' );
+		$delivered = $this->deliverNotificationAfterKlarnaAnswers( 'event-test' );
 
 		$this->assertTrue( $this->sendTestWebhook() );
 		$this->assertSame( 200, $delivered()->get_status() );
@@ -329,7 +329,7 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->willRespondWith( [ 'metadata' => [ 'event_id' => 'event-test' ] ], 202, '/simulate' );
 
 		if ( null !== $delivered_event_id ) {
-			$this->deliverNotificationWhenKlarnaIsAsked( $delivered_event_id );
+			$this->deliverNotificationAfterKlarnaAnswers( $delivered_event_id );
 		}
 
 		$result = $this->sendTestWebhook();
@@ -337,7 +337,7 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( 'kec_test_not_received', $result->get_error_code() );
 		$this->assertSame( Manager::TEST_NOT_RECEIVED, Registry::get( 'key-se' )['last_test_result'] );
-		$this->assertFalse( Manager::is_test_pending( 'webhook-se' ), 'Notifications must go to the real handler once the test has stopped waiting.' );
+		$this->assertFalse( Manager::is_test_notification( 'webhook-se', 'event-test', 0 ), 'Notifications must go to the real handler once the test has stopped waiting.' );
 	}
 
 	/** @return array<string, array{?string}> */
@@ -359,18 +359,43 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->assertSame( 500, $response->get_status() );
 	}
 
-	public function test_a_notification_for_a_real_order_is_handled_while_a_test_is_pending(): void {
+	public function test_a_real_notification_during_a_test_goes_to_the_real_handler(): void {
 		$this->haveLoggingEnabled();
 		$this->haveRegisteredWebhook();
-		$this->willRespondWith( [], 202, '/simulate' );
-		$order = $this->haveOrder( [ 'items' => [ $this->haveSimpleProduct() ], 'status' => 'pending', 'created_via' => 'klarna_express_checkout' ] );
-		$order->update_meta_data( '_kec_payment_request_id', 'krn:payment-request:real' );
-		$order->save();
-		$this->deliverNotificationWhenKlarnaIsAsked( 'event-real', 'krn:payment-request:real' );
+		$this->willRespondWith( [ 'metadata' => [ 'event_id' => 'event-test' ] ], 202, '/simulate' );
+		$delivered = $this->deliverNotificationAfterKlarnaAnswers( 'event-real', 'krn:payment-request:not-saved-yet' );
 
 		$this->sendTestWebhook();
 
+		$this->assertSame( 500, $delivered()->get_status(), 'An order notification that arrives before its order is saved must be retried by Klarna.' );
 		$this->assertStringNotContainsString( 'Test notification received', $this->loggedText() );
+	}
+
+	public function test_a_notification_before_klarna_has_answered_the_test_is_not_taken_for_it(): void {
+		$this->haveRegisteredWebhook();
+		$this->willRespondWith( [ 'metadata' => [ 'event_id' => 'event-test' ] ], 202, '/simulate' );
+		$is_test = null;
+		add_action(
+			'add_option_' . Manager::TEST_PENDING_PREFIX . md5( 'webhook-se' ),
+			static function () use ( &$is_test ) {
+				$is_test = Manager::is_test_notification( 'webhook-se', 'event-early', 0 );
+			}
+		);
+
+		$this->sendTestWebhook();
+
+		$this->assertFalse( $is_test, 'Without the test\'s event ID, a notification is never taken for the test.' );
+	}
+
+	public function test_a_test_klarna_gives_no_event_id_for_fails(): void {
+		$this->haveRegisteredWebhook();
+		$this->willRespondWith( [], 202, '/simulate' );
+
+		$result = $this->sendTestWebhook();
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'kec_test_no_event_id', $result->get_error_code() );
+		$this->assertFalse( Manager::is_test_notification( 'webhook-se', 'event-any', 0 ) );
 	}
 
 	public function test_the_api_key_never_reaches_the_log(): void {
@@ -479,24 +504,21 @@ class KecWebhooksTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * Deliver the test notification while Klarna is still answering the simulate request, as it does in practice.
+	 * Deliver a notification once Klarna has answered the simulate request, as it does in practice.
 	 *
 	 * @return callable(): ?\WP_REST_Response The response this site gave the notification.
 	 */
-	private function deliverNotificationWhenKlarnaIsAsked( string $event_id, string $payment_request_id = 'krn:payment-request:simulated' ): callable {
+	private function deliverNotificationAfterKlarnaAnswers( string $event_id, string $payment_request_id = 'krn:payment-request:simulated' ): callable {
 		$response = null;
 
-		add_filter(
-			'pre_http_request',
-			function ( $pre, $args, $url ) use ( $event_id, $payment_request_id, &$response ) {
-				if ( null === $response && false !== strpos( $url, '/simulate' ) ) {
+		// The test's event ID is stored as soon as Klarna has answered.
+		add_action(
+			'update_option_' . Manager::TEST_PENDING_PREFIX . md5( 'webhook-se' ),
+			function () use ( $event_id, $payment_request_id, &$response ) {
+				if ( null === $response ) {
 					$response = ( new Notifications() )->handle_notification( $this->simulatedNotification( $payment_request_id, $event_id ) );
 				}
-
-				return $pre;
-			},
-			1,
-			3
+			}
 		);
 
 		return static function () use ( &$response ) {
