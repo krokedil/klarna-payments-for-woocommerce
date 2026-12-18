@@ -136,6 +136,26 @@ class AjaxLoggingTest extends IntegrationTestCase {
 		$this->assertTrue( $spent );
 	}
 
+	/**
+	 * Behind a proxy every shopper arrives from the proxy's address, so a store that has one can opt in to
+	 * counting by the address the proxy forwards.
+	 */
+	public function test_a_store_behind_a_proxy_can_count_by_the_forwarded_address(): void {
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+		add_filter( 'kp_log_js_rate_limit_proxy_support', '__return_true' );
+
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.1';
+		$first                           = \KP_AJAX::log_js_identity( null );
+
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.2';
+		$second                          = \KP_AJAX::log_js_identity( null );
+
+		remove_filter( 'kp_log_js_rate_limit_proxy_support', '__return_true' );
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'] );
+
+		$this->assertNotSame( $first, $second, 'Two shoppers behind the same proxy get their own budget.' );
+	}
+
 	public function test_one_session_cannot_spend_another_sessions_budget(): void {
 		for ( $i = 0; $i < \KP_AJAX::LOG_JS_MAX_MESSAGES; $i++ ) {
 			\KP_AJAX::log_js_budget_spent( 'sess-noisy' );

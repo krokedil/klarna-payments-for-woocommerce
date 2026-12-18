@@ -128,7 +128,7 @@ trait CanBuildCartsAndOrders {
 		$this->recalculateCart();
 	}
 
-	/** Whether the shopper's session counts as one their browser holds a cookie for. */
+	/** Sets whether the shopper's browser holds a cookie for their session. */
 	protected function haveSessionCookie( bool $has_cookie ): void {
 		\Closure::bind( static fn() => WC()->session->_has_cookie = $has_cookie, null, \WC_Session_Handler::class )();
 	}

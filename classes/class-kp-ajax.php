@@ -226,10 +226,25 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 				return (string) $klarna_session_id;
 			}
 
-			// Only the address the connection came from: forwarding headers are set by the caller, and a new value in them would be a new budget.
-			$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an IP address.
+			return 'visitor-' . substr( wp_hash( self::log_js_ip_address() ), 0, 12 );
+		}
 
-			return 'visitor-' . substr( wp_hash( $remote_addr ), 0, 12 );
+		/**
+		 * Gets the IP address to count frontend messages from a caller without a Klarna session against.
+		 *
+		 * @return string
+		 */
+		private static function log_js_ip_address() {
+			/**
+			 * Filters whether the caller's address is read from forwarding headers (X-Real-IP, X-Forwarded-For), for counting frontend messages from callers without a Klarna session.
+			 *
+			 * @param bool $proxy_support Whether to trust forwarding headers. Default false.
+			 */
+			if ( apply_filters( 'kp_log_js_rate_limit_proxy_support', false ) ) {
+				return (string) WC_Geolocation::get_ip_address();
+			}
+
+			return isset( $_SERVER['REMOTE_ADDR'] ) ? (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an IP address.
 		}
 
 		/**
