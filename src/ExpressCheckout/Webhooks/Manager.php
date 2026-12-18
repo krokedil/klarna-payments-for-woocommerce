@@ -253,6 +253,8 @@ class Manager {
 
 		do {
 			if ( self::test_received( $webhook_id, $event_id ) ) {
+				// Done waiting, so later notifications go to the real handler again.
+				delete_transient( self::test_transient( $webhook_id ) );
 				delete_option( self::test_received_option( $webhook_id ) );
 				self::record_test_result( $entry, self::TEST_RECEIVED );
 				return true;
@@ -265,6 +267,7 @@ class Manager {
 			usleep( 500000 );
 		} while ( true );
 
+		delete_transient( self::test_transient( $webhook_id ) );
 		self::record_test_result( $entry, self::TEST_NOT_RECEIVED );
 		Logger::warning( 'Test webhook sent by Klarna, but not received by this site in time', self::context( $entry ) );
 
@@ -405,6 +408,7 @@ class Manager {
 		$seen       = array();
 		$all_listed = true;
 		$url        = untrailingslashit( Registry::notification_url() );
+		$previous   = Registry::get_unknown()['webhooks'];
 
 		foreach ( self::accounts_to_sync() as $set ) {
 			$webhooks = Requests::list_webhooks( $set );
@@ -413,6 +417,13 @@ class Manager {
 				$all_listed = false;
 				$errors[]   = $webhooks;
 				self::log_failure( 'Webhooks could not be listed', $webhooks, $set );
+
+				// Keep what the last sync found on this account, until it can be listed again.
+				foreach ( $previous as $webhook_id => $webhook ) {
+					if ( $webhook['testmode'] === $set['testmode'] && $webhook['merchant_id'] === $set['merchant_id'] ) {
+						$unknown[ $webhook_id ] = $webhook;
+					}
+				}
 				continue;
 			}
 
@@ -424,7 +435,8 @@ class Manager {
 			}
 
 			foreach ( Registry::all() as $entry ) {
-				if ( '' === $entry['webhook_id'] || $entry['testmode'] !== $set['testmode'] ) {
+				// A copied database holds the other site's webhooks, which only that site may change.
+				if ( '' === $entry['webhook_id'] || $entry['testmode'] !== $set['testmode'] || ! Registry::is_for_this_site( $entry ) ) {
 					continue;
 				}
 

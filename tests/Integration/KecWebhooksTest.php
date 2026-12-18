@@ -210,6 +210,34 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->assertSame( 'ENABLED', Registry::get( 'key-se' )['remote_status'] );
 	}
 
+	public function test_the_sync_leaves_the_webhooks_of_another_site_alone(): void {
+		$production = 'https://production.example/wp-json/klarna/v1/kec/notifications';
+		$this->haveRegisteredWebhook( [ 'url' => $production ] );
+		$this->willListWebhooks( [ $this->listedWebhook( 'webhook-se', 'key-se', $production, [ 'payment.request.state-change.completed' ] ) ] );
+
+		Manager::sync();
+
+		$this->assertSame( [], $this->requestsWithMethod( 'PATCH' ), 'A copied database must not change the webhook of the site it was copied from.' );
+		$this->assertSame( '', Registry::get( 'key-se' )['remote_status'] );
+	}
+
+	public function test_the_sync_keeps_the_unknown_webhooks_of_an_account_it_could_not_list(): void {
+		$this->haveKlarnaCredentialsForSets( [ 'se', 'us' ] );
+		Registry::set_unknown(
+			[
+				'webhook-foreign-se' => $this->unknownWebhook( 'webhook-foreign-se', 'mid-se', 'se' ),
+				'webhook-foreign-us' => $this->unknownWebhook( 'webhook-foreign-us', 'mid-us', 'us' ),
+			]
+		);
+		$this->willRespondWith( [ 'error_code' => 'INTERNAL_ERROR' ], 500, '/v2/notification/webhooks' );
+		$this->willListWebhooks( [] );
+
+		$errors = Manager::sync();
+
+		$this->assertCount( 1, $errors );
+		$this->assertSame( [ 'webhook-foreign-se' ], array_keys( Registry::get_unknown()['webhooks'] ), 'Only an account that was listed again has its list replaced.' );
+	}
+
 	public function test_the_sync_updates_the_events_of_this_sites_webhook(): void {
 		$this->haveRegisteredWebhook();
 		$this->willListWebhooks( [ $this->listedWebhook( 'webhook-se', 'key-se', null, [ 'payment.request.state-change.completed' ] ) ] );
@@ -287,6 +315,10 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->assertSame( Manager::TEST_RECEIVED, Registry::get( 'key-se' )['last_test_result'] );
 		$this->assertSame( 'webhook-se', $this->loggedEntry( 'KEC: Test notification received' )['context']['webhook_id'] );
 		$this->assertStringNotContainsString( 'could not be handled', $this->loggedText() );
+
+		$late = ( new Notifications() )->handle_notification( $this->simulatedNotification( 'krn:payment-request:not-saved-yet' ) );
+
+		$this->assertSame( 500, $late->get_status(), 'After the test, a notification for an order not saved yet must be retried by Klarna, not taken for the test.' );
 	}
 
 	/**
@@ -305,6 +337,7 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( 'kec_test_not_received', $result->get_error_code() );
 		$this->assertSame( Manager::TEST_NOT_RECEIVED, Registry::get( 'key-se' )['last_test_result'] );
+		$this->assertFalse( Manager::is_test_pending( 'webhook-se' ), 'Notifications must go to the real handler once the test has stopped waiting.' );
 	}
 
 	/** @return array<string, array{?string}> */
@@ -330,13 +363,12 @@ class KecWebhooksTest extends IntegrationTestCase {
 		$this->haveLoggingEnabled();
 		$this->haveRegisteredWebhook();
 		$this->willRespondWith( [], 202, '/simulate' );
-		$this->sendTestWebhook();
-
 		$order = $this->haveOrder( [ 'items' => [ $this->haveSimpleProduct() ], 'status' => 'pending', 'created_via' => 'klarna_express_checkout' ] );
 		$order->update_meta_data( '_kec_payment_request_id', 'krn:payment-request:real' );
 		$order->save();
+		$this->deliverNotificationWhenKlarnaIsAsked( 'event-real', 'krn:payment-request:real' );
 
-		( new Notifications() )->handle_notification( $this->simulatedNotification( 'krn:payment-request:real' ) );
+		$this->sendTestWebhook();
 
 		$this->assertStringNotContainsString( 'Test notification received', $this->loggedText() );
 	}
@@ -417,6 +449,19 @@ class KecWebhooksTest extends IntegrationTestCase {
 		];
 	}
 
+	private function unknownWebhook( string $webhook_id, string $merchant_id, string $country ): array {
+		return [
+			'webhook_id'          => $webhook_id,
+			'signing_key_id'      => "key-{$webhook_id}",
+			'url'                 => Registry::notification_url(),
+			'event_types'         => Manager::EVENT_TYPES,
+			'remote_status'       => 'ENABLED',
+			'testmode'            => true,
+			'merchant_id'         => $merchant_id,
+			'credentials_country' => $country,
+		];
+	}
+
 	private function requestsWithMethod( string $method ): array {
 		return array_values(
 			array_filter(
@@ -438,14 +483,14 @@ class KecWebhooksTest extends IntegrationTestCase {
 	 *
 	 * @return callable(): ?\WP_REST_Response The response this site gave the notification.
 	 */
-	private function deliverNotificationWhenKlarnaIsAsked( string $event_id ): callable {
+	private function deliverNotificationWhenKlarnaIsAsked( string $event_id, string $payment_request_id = 'krn:payment-request:simulated' ): callable {
 		$response = null;
 
 		add_filter(
 			'pre_http_request',
-			function ( $pre, $args, $url ) use ( $event_id, &$response ) {
+			function ( $pre, $args, $url ) use ( $event_id, $payment_request_id, &$response ) {
 				if ( null === $response && false !== strpos( $url, '/simulate' ) ) {
-					$response = ( new Notifications() )->handle_notification( $this->simulatedNotification( 'krn:payment-request:simulated', $event_id ) );
+					$response = ( new Notifications() )->handle_notification( $this->simulatedNotification( $payment_request_id, $event_id ) );
 				}
 
 				return $pre;
