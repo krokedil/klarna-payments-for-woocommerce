@@ -5,6 +5,8 @@ namespace Krokedil\Klarna\ExpressCheckout\Api\Controllers;
 use Krokedil\Klarna\Api\Controllers\Controller;
 use Krokedil\Klarna\ExpressCheckout\Api\Notifications\NotificationsProvider;
 use Krokedil\Klarna\ExpressCheckout\Logger;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\Manager;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -144,6 +146,19 @@ class Notifications extends Controller {
 				return $this->success_response();
 			}
 
+			if ( $this->is_test_notification( $meta_data, $payment_request_id ) ) {
+				Logger::log(
+					'Test notification received',
+					array(
+						'event_id'   => $event_id,
+						'event_type' => $event_type,
+						'webhook_id' => $meta_data['webhook_id'] ?? '',
+					)
+				);
+				Manager::record_test_received( $meta_data['webhook_id'] ?? '', (string) ( $meta_data['event_id'] ?? '' ) );
+				return $this->success_response();
+			}
+
 			$response = $handler->handle_notification( $payload );
 
 			/**
@@ -172,6 +187,35 @@ class Notifications extends Controller {
 			$this->release_notification( $notification_id );
 			return new \WP_REST_Response( array( 'error' => $e->getMessage() ), 500 );
 		}
+	}
+
+	/**
+	 * Whether a notification is the test sent from the settings page, and not about a real order.
+	 *
+	 * @param array  $meta_data          The notification metadata.
+	 * @param string $payment_request_id The payment request ID in the payload.
+	 *
+	 * @return bool
+	 */
+	private function is_test_notification( $meta_data, $payment_request_id ) {
+		if ( ! Manager::is_test_pending( $meta_data['webhook_id'] ?? '' ) ) {
+			return false;
+		}
+
+		if ( empty( $payment_request_id ) ) {
+			return true;
+		}
+
+		$orders = wc_get_orders(
+			array(
+				'limit'      => 1,
+				'return'     => 'ids',
+				'meta_key'   => '_kec_payment_request_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => $payment_request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+
+		return empty( $orders );
 	}
 
 	/**
@@ -313,14 +357,14 @@ class Notifications extends Controller {
 		$signature      = $request->get_header( 'Klarna-Signature' );
 		$body           = $request->get_body();
 
-		$settings              = get_option( 'kec_signing_key', array() );
-		$stored_signing_key_id = $settings['signing_key_id'] ?? '';
-		$stored_signing_key    = $settings['signing_key'] ?? '';
+		// One key per Klarna account the site has a webhook with, so the key is looked up by the ID Klarna sends.
+		$entry              = Registry::find_by_signing_key_id( (string) $signing_key_id );
+		$stored_signing_key = $entry['signing_key'] ?? '';
 
 		$context = array(
 			// The header is caller supplied, so keep it plain and bounded. A real ID is around 80 characters.
 			'received_signing_key_id' => substr( sanitize_text_field( (string) $signing_key_id ), 0, 128 ),
-			'stored_signing_key_id'   => (string) $stored_signing_key_id,
+			'stored_signing_key_ids'  => array_values( wp_list_pluck( Registry::all(), 'signing_key_id' ) ),
 		);
 
 		if ( empty( $signing_key_id ) || empty( $signature ) ) {
@@ -335,11 +379,11 @@ class Notifications extends Controller {
 			return $this->reject_request( 'missing_headers', $context + array( 'missing_headers' => $missing ) );
 		}
 
-		if ( empty( $stored_signing_key_id ) || empty( $stored_signing_key ) ) {
+		if ( empty( $context['stored_signing_key_ids'] ) ) {
 			return $this->reject_request( 'no_signing_key_stored', $context );
 		}
 
-		if ( $signing_key_id !== $stored_signing_key_id ) {
+		if ( empty( $stored_signing_key ) ) {
 			return $this->reject_request( 'signing_key_id_mismatch', $context );
 		}
 
