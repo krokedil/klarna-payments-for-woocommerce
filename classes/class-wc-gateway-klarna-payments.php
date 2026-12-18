@@ -62,15 +62,6 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 	public $testmode;
 
 	/**
-	 * Whether the combined Klarna payment method is currently being rendered. Used to prevent the
-	 * payment method template override from recursing, since the gateway keeps its original id when
-	 * the payment methods are combined.
-	 *
-	 * @var bool
-	 */
-	public static $is_rendering_combined = false;
-
-	/**
 	 * Constructor
 	 */
 	public function __construct() {
@@ -347,7 +338,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 	public function override_kp_payment_option( $located, $template_name, $args ) {
 		if ( is_checkout() ) {
 			if ( 'checkout/payment-method.php' === $template_name ) {
-				if ( 'klarna_payments' === $args['gateway']->id && ! self::$is_rendering_combined ) {
+				if ( 'klarna_payments' === $args['gateway']->id ) {
 					$checkout_flow = $this->get_option( 'checkout_flow', 'popout' );
 					if ( 'redirect' !== $checkout_flow ) {
 						$located = untrailingslashit( plugin_dir_path( __DIR__ ) ) . '/templates/klarna-payments-categories.php';
@@ -476,6 +467,9 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		// If KEC is enabled, we should pass the payload with the result.
 		if ( ! empty( $kec_client_token ) ) {
 			$return['payload'] = KP_WC()->klarna_express_checkout->get_payload();
+
+			// The nonce from the page load is no longer valid if the customer was logged in when the order was created.
+			$return['finalize_nonce'] = wp_create_nonce( 'kec_finalize_callback' );
 		}
 
 		return $return;

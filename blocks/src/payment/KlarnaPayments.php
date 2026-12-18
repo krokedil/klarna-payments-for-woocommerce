@@ -83,7 +83,7 @@ class KlarnaPayments extends AbstractPaymentMethodType {
 		}
 
 		return array(
-			'title'            => kp_is_combined_payment_methods_enabled() ? kp_get_combined_payment_method_title() : 'Klarna',
+			'title'            => 'Klarna',
 			'description'      => $this->get_setting( 'description' ),
 			'iconurl'          =>
 				/**

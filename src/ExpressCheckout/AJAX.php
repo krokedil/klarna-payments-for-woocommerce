@@ -122,15 +122,128 @@ class AJAX {
 			wp_send_json_error( 'No product ID was posted' );
 		}
 
+		// Check before emptying the cart, so a product that cannot be bought leaves the shopper's cart as it was.
+		$product = wc_get_product( ! empty( $variation_id ) ? $variation_id : $product_id );
+		if ( ! $product ) {
+			$this->send_set_cart_error( '' );
+		}
+
+		// Run WooCommerce's message filters, so a merchant's custom message is shown like on add to cart.
+		if ( ! $product->is_purchasable() ) {
+			$message = __( 'Sorry, this product cannot be purchased.', 'klarna-payments-for-woocommerce' );
+			$this->send_set_cart_error( apply_filters( 'woocommerce_cart_product_cannot_be_purchased_message', $message, $product ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
+		}
+
+		if ( ! $product->is_in_stock() ) {
+			/* translators: %s: The product name. */
+			$message = sprintf( __( 'You cannot add "%s" to the cart because the product is out of stock.', 'klarna-payments-for-woocommerce' ), $product->get_name() );
+			$this->send_set_cart_error( apply_filters( 'woocommerce_cart_product_out_of_stock_message', $message, $product ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
+		}
+
+		$attributes = $this->get_posted_variation_attributes();
+
+		$missing_attributes = $this->get_missing_variation_attributes( $product, $attributes );
+		if ( ! empty( $missing_attributes ) ) {
+			/* translators: %s: The attribute names. */
+			$this->send_set_cart_error( sprintf( _n( '%s is a required field', '%s are required fields', count( $missing_attributes ), 'klarna-payments-for-woocommerce' ), wc_format_list_of_items( $missing_attributes ) ) );
+		}
+
 		WC()->cart->empty_cart();
 
-		$result = WC()->cart->add_to_cart( $product_id, 1, $variation_id );
+		$queued_errors = count( wc_get_notices( 'error' ) );
+		$result        = WC()->cart->add_to_cart( $product_id, 1, $variation_id, $attributes );
 
 		if ( ! $result ) {
-			wp_send_json_error( 'Could not add the product to the cart' );
+			// Show WooCommerce's own reason now, and clear it so it is not shown again on the next page.
+			$new_errors = $this->take_error_notices_since( $queued_errors );
+			$this->send_set_cart_error( $new_errors[0]['notice'] ?? '' );
 		}
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Send a failed set cart response, with a notice to show the customer.
+	 *
+	 * @param string $notice The reason to show the customer. Empty to show the generic KEC error.
+	 * @return void
+	 */
+	private function send_set_cart_error( $notice ) {
+		wp_send_json_error(
+			array(
+				'message' => 'Could not add the product to the cart',
+				'notice'  => html_entity_decode( wp_strip_all_tags( $notice ), ENT_QUOTES, 'UTF-8' ),
+			)
+		);
+	}
+
+	/**
+	 * Get the variation attributes the customer chose on the product page.
+	 *
+	 * @return array The attribute values keyed by attribute_* name.
+	 */
+	private function get_posted_variation_attributes() {
+		$posted     = filter_input( INPUT_POST, 'variation', FILTER_UNSAFE_RAW, FILTER_REQUIRE_ARRAY );
+		$attributes = array();
+
+		foreach ( is_array( $posted ) ? $posted : array() as $key => $value ) {
+			if ( ! is_string( $value ) || 0 !== strpos( $key, 'attribute_' ) ) {
+				continue;
+			}
+
+			// Left unsanitized like WooCommerce's own add to cart handler: add_to_cart() sanitizes each value per attribute type, and wc_clean() would break encoded slugs.
+			$attributes[ sanitize_title( $key ) ] = wp_unslash( $value );
+		}
+
+		return $attributes;
+	}
+
+	/**
+	 * Get the labels of the "Any" attributes of a variation that have no value posted.
+	 *
+	 * @param \WC_Product $product The product or variation to add.
+	 * @param array       $attributes The posted attribute values keyed by attribute_* name.
+	 * @return string[] The missing attribute labels.
+	 */
+	private function get_missing_variation_attributes( $product, $attributes ) {
+		if ( ! $product instanceof \WC_Product_Variation ) {
+			return array();
+		}
+
+		$parent = wc_get_product( $product->get_parent_id() );
+		if ( ! $parent ) {
+			return array();
+		}
+
+		$variation_values = $product->get_variation_attributes();
+		$missing          = array();
+		foreach ( $parent->get_attributes() as $attribute ) {
+			if ( ! $attribute->get_variation() ) {
+				continue;
+			}
+
+			$key = 'attribute_' . sanitize_title( $attribute->get_name() );
+			if ( '' === ( $variation_values[ $key ] ?? '' ) && '' === ( $attributes[ $key ] ?? '' ) ) {
+				$missing[] = wc_attribute_label( $attribute->get_name(), $parent );
+			}
+		}
+
+		return $missing;
+	}
+
+	/**
+	 * Remove and return the error notices queued after the first $offset ones, keeping all others.
+	 *
+	 * @param int $offset The number of error notices that were queued before.
+	 * @return array The removed error notices.
+	 */
+	private function take_error_notices_since( $offset ) {
+		$notices          = wc_get_notices();
+		$errors           = $notices['error'] ?? array();
+		$notices['error'] = array_slice( $errors, 0, $offset );
+		wc_set_notices( $notices );
+
+		return array_slice( $errors, $offset );
 	}
 
 	/**

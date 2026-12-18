@@ -1,4 +1,0 @@
-Type: Tweak
-Needs Documentation: yes
-
-The key that verifies Klarna Express Checkout notifications is now masked in the log, like other credentials.

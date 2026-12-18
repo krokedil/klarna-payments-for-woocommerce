@@ -208,6 +208,88 @@ class SubscriptionsTest extends IntegrationTestCase {
 		];
 	}
 
+	public function test_the_owner_can_change_the_payment_method(): void {
+		$owner        = self::factory()->user->create( [ 'role' => 'customer' ] );
+		$subscription = $this->ownedBy( $owner, $this->haveSubscription() );
+		wp_set_current_user( $owner );
+		$this->willCreateCustomerToken( 'customer-token-new' );
+
+		( new \KP_Subscription() )->change_payment_method( $subscription->get_id(), 'auth-token-1', $this->changePaymentNonce( $subscription->get_id() ) );
+
+		$this->assertSame( 'customer-token-new', (string) $this->reload( $subscription )->get_meta( \KP_Subscription::RECURRING_TOKEN ) );
+	}
+
+	/**
+	 * The redirect must carry the nonce made for this subscription, so a crafted
+	 * link with someone else's authorization token is refused even for the owner.
+	 *
+	 * @dataProvider provide_bad_nonces
+	 */
+	public function test_a_payment_method_change_without_a_valid_nonce_is_ignored( string $nonce_for ): void {
+		$owner        = self::factory()->user->create( [ 'role' => 'customer' ] );
+		$subscription = $this->ownedBy( $owner, $this->haveSubscription() );
+		$subscription->update_meta_data( \KP_Subscription::RECURRING_TOKEN, 'customer-token-original' );
+		$subscription->save();
+		wp_set_current_user( $owner );
+		$this->willCreateCustomerToken( 'customer-token-new' );
+
+		$nonce = 'none' === $nonce_for ? '' : $this->changePaymentNonce( $subscription->get_id() + 1 );
+		( new \KP_Subscription() )->change_payment_method( $subscription->get_id(), 'auth-token-1', $nonce );
+
+		$this->assertNoKlarnaRequests( 'No customer token is created without a nonce for this subscription.' );
+		$this->assertSame( 'customer-token-original', (string) $this->reload( $subscription )->get_meta( \KP_Subscription::RECURRING_TOKEN ) );
+	}
+
+	/** @return array<string, array{0: string}> */
+	public function provide_bad_nonces(): array {
+		return [
+			'no nonce'                         => [ 'none' ],
+			'a nonce for another subscription' => [ 'other-subscription' ],
+		];
+	}
+
+	/**
+	 * Only the customer who owns the subscription can move its renewals to a new token.
+	 *
+	 * @dataProvider provide_other_visitors
+	 */
+	public function test_a_payment_method_change_by_anyone_else_is_ignored( string $visitor, bool $is_subscription ): void {
+		$owner = self::factory()->user->create( [ 'role' => 'customer' ] );
+		$order = $this->ownedBy( $owner, $is_subscription ? $this->haveSubscription() : $this->haveOrder() );
+		$order->update_meta_data( \KP_Subscription::RECURRING_TOKEN, 'customer-token-original' );
+		$order->save();
+
+		wp_set_current_user( 'guest' === $visitor ? 0 : ( 'owner' === $visitor ? $owner : self::factory()->user->create( [ 'role' => 'customer' ] ) ) );
+		// Klarna would hand out a token, so only the ownership check stands in the way.
+		$this->willCreateCustomerToken( 'customer-token-new' );
+
+		( new \KP_Subscription() )->change_payment_method( $order->get_id(), 'auth-token-1', $this->changePaymentNonce( $order->get_id() ) );
+
+		$this->assertNoKlarnaRequests( 'No customer token is created for a subscription the visitor does not own.' );
+		$this->assertSame( 'customer-token-original', (string) $this->reload( $order )->get_meta( \KP_Subscription::RECURRING_TOKEN ) );
+	}
+
+	/** @return array<string, array{0: string, 1: bool}> */
+	public function provide_other_visitors(): array {
+		return [
+			'another customer'              => [ 'another-customer', true ],
+			'a guest'                       => [ 'guest', true ],
+			'the owner, not a subscription' => [ 'owner', false ],
+		];
+	}
+
+	/** The nonce the success URL carries, made for the current user. */
+	private function changePaymentNonce( int $subscription_id ): string {
+		return wp_create_nonce( \KP_Subscription::change_payment_nonce_action( $subscription_id ) );
+	}
+
+	private function ownedBy( int $user_id, \WC_Order $order ): \WC_Order {
+		$order->set_customer_id( $user_id );
+		$order->save();
+
+		return $this->reload( $order );
+	}
+
 	public function test_cancelling_a_subscription_cancels_the_token_at_klarna(): void {
 		$parent = $this->haveOrder(
 			[
