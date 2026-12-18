@@ -1,0 +1,4 @@
+Type: Feature
+Needs Documentation: no
+
+Added store setup checks to the Klarna settings page and the WooCommerce system status report. They check the API credentials, the terms page, HTTPS, price decimals, whether the gateway is enabled, and whether test mode is off.
