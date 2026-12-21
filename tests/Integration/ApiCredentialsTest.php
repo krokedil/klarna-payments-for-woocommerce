@@ -516,6 +516,25 @@ class ApiCredentialsTest extends IntegrationTestCase {
 		];
 	}
 
+	/**
+	 * @dataProvider provide_entered_credentials
+	 */
+	public function test_whether_any_credential_set_is_entered( array $sets, bool $combine, bool $stored_testmode, bool $testmode, bool $expected ): void {
+		$this->arrangeCredentials( $sets, $combine, [], $stored_testmode, [ 'testmode' => $testmode ? 'yes' : 'no' ] );
+
+		$this->assertSame( $expected, ApiCredentialsUtility::has_any_credentials() );
+	}
+
+	/** @return array<string, array{0: array<int, string>, 1: bool, 2: bool, 3: bool, 4: bool}> */
+	public function provide_entered_credentials(): array {
+		return [
+			'nothing entered'                         => [ [], false, true, true, false ],
+			'one set, with no capabilities stored'    => [ [ 'se' ], false, true, true, true ],
+			'the combined EU set'                     => [ [ 'eu' ], true, true, true, true ],
+			'only entered for the other mode'         => [ [ 'se' ], false, true, false, false ],
+		];
+	}
+
 	public function test_the_resolved_credentials_can_be_replaced_by_filter(): void {
 		$this->arrangeCredentials( [ 'se', 'us' ], false );
 
