@@ -2,24 +2,39 @@
 
 namespace Krokedil\Klarna\ExpressCheckout;
 
+use Krokedil\Klarna\Features;
+use Krokedil\Klarna\PluginFeatures;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\CredentialSets;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\AdminView;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\Manager;
+use Krokedil\Klarna\ExpressCheckout\Webhooks\Registry;
 use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Manages the lifecycle of KEC webhooks and signing keys in Klarna.
+ * Connects the KEC webhooks to WordPress: the admin actions, the settings save and the scheduled sync.
  */
 class WebhookSetup {
-	const CREATE_WEBHOOK_ACTION   = 'create_webhook';
-	const SIMULATE_WEBHOOK_ACTION = 'simulate_webhook';
-	const DELETE_WEBHOOK_ACTION   = 'delete_webhook';
+	const CREATE_WEBHOOK_ACTION         = 'create_webhook';
+	const SIMULATE_WEBHOOK_ACTION       = 'simulate_webhook';
+	const DELETE_WEBHOOK_ACTION         = 'delete_webhook';
+	const RECREATE_WEBHOOK_ACTION       = 'recreate_webhook';
+	const FORGET_WEBHOOK_ACTION         = 'forget_webhook';
+	const SYNC_WEBHOOKS_ACTION          = 'sync_webhooks';
+	const DELETE_UNKNOWN_WEBHOOK_ACTION = 'delete_unknown_webhook';
 
 	/**
-	 * Instance of the ExpressCheckout main class.
-	 *
-	 * @var \Krokedil\Klarna\ExpressCheckout
+	 * The transient prefix holding the messages of a settings save, per user.
 	 */
-	private $kec;
+	const NOTICES_TRANSIENT = 'kec_webhook_notices_';
+
+	/**
+	 * Whether an instance has registered the hooks.
+	 *
+	 * @var bool
+	 */
+	private static $hooks_registered = false;
 
 	/**
 	 * Errors generated during webhook setup.
@@ -38,13 +53,56 @@ class WebhookSetup {
 	/**
 	 * Class constructor.
 	 *
-	 * @param \Krokedil\Klarna\ExpressCheckout $kec Instance of the main KEC class.
-	 *
 	 * @return void
 	 */
-	public function __construct( $kec ) {
-		$this->kec = $kec;
+	public function __construct() {
+		// KEC is set up again whenever the plugin features are, and a second settings hook would reconcile twice.
+		if ( self::$hooks_registered ) {
+			return;
+		}
+		self::$hooks_registered = true;
+
 		add_action( 'admin_init', array( $this, 'maybe_process_webhook_action' ) );
+		add_action( 'update_option_woocommerce_klarna_payments_settings', array( $this, 'on_settings_updated' ), 20, 2 );
+		// After the feature check at priority 5, so which credentials have One step is up to date.
+		add_action( 'woocommerce_update_options_checkout_klarna_payments', array( $this, 'create_after_settings_save' ), 20 );
+		add_action( Manager::SYNC_HOOK, array( $this, 'run_sync' ) );
+	}
+
+	/**
+	 * Get every admin action.
+	 *
+	 * @return string[]
+	 */
+	public static function get_actions() {
+		return array(
+			self::CREATE_WEBHOOK_ACTION,
+			self::SIMULATE_WEBHOOK_ACTION,
+			self::DELETE_WEBHOOK_ACTION,
+			self::RECREATE_WEBHOOK_ACTION,
+			self::FORGET_WEBHOOK_ACTION,
+			self::SYNC_WEBHOOKS_ACTION,
+			self::DELETE_UNKNOWN_WEBHOOK_ACTION,
+		);
+	}
+
+	/**
+	 * Get the URL of an admin action.
+	 *
+	 * @param string $action The action.
+	 * @param string $target What the action is for: an entry ID, a credentials country or a webhook ID.
+	 *
+	 * @return string
+	 */
+	public static function get_action_url( $action, $target = '' ) {
+		return add_query_arg(
+			array(
+				'kec_action' => $action,
+				'kec_target' => rawurlencode( $target ),
+				'nonce'      => wp_create_nonce( self::nonce_action( $action, $target ) ),
+			),
+			KP_WC()->get_setting_link()
+		) . '#klarna-payments-settings-kec_settings';
 	}
 
 	/**
@@ -57,14 +115,14 @@ class WebhookSetup {
 			return;
 		}
 
-		$actions = array( self::CREATE_WEBHOOK_ACTION, self::SIMULATE_WEBHOOK_ACTION, self::DELETE_WEBHOOK_ACTION );
-		$action  = sanitize_text_field( wp_unslash( $_GET['kec_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$action = sanitize_text_field( wp_unslash( $_GET['kec_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$target = isset( $_GET['kec_target'] ) ? sanitize_text_field( wp_unslash( $_GET['kec_target'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		if ( ! in_array( $action, $actions, true ) ) {
+		if ( ! in_array( $action, self::get_actions(), true ) ) {
 			return;
 		}
 
-		if ( ! isset( $_GET['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), "kec_$action" ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $_GET['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), self::nonce_action( $action, $target ) ) ) {
 			return;
 		}
 
@@ -73,23 +131,329 @@ class WebhookSetup {
 		}
 
 		try {
-			switch ( $action ) {
-				case self::CREATE_WEBHOOK_ACTION:
-					$this->create_webhook();
-					break;
-				case self::SIMULATE_WEBHOOK_ACTION:
-					$this->simulate_webhook();
-					break;
-				case self::DELETE_WEBHOOK_ACTION:
-					$this->delete_webhook();
-					break;
-			}
+			$this->process_action( $action, $target );
 		} catch ( \Exception $e ) {
 			$this->add_error( $e->getMessage() );
 		}
 
 		// Redirect after a failure too, so the error reaches the settings page instead of being dropped.
 		$this->redirect_to_settings();
+	}
+
+	/**
+	 * Reconcile the webhooks when the Klarna Payments settings are saved.
+	 *
+	 * Runs on every write of the option, since credentials can change outside the settings page too. New
+	 * webhooks are only created from the settings page.
+	 *
+	 * @param mixed $old_value The settings before the save.
+	 * @param mixed $new_value The settings after the save.
+	 *
+	 * @return void
+	 */
+	public function on_settings_updated( $old_value, $new_value ) {
+		$old_value = is_array( $old_value ) ? $old_value : array();
+		$new_value = is_array( $new_value ) ? $new_value : array();
+
+		$errors = Manager::reconcile( $old_value, $new_value );
+		foreach ( $errors as $error ) {
+			$this->add_error(
+				sprintf(
+					/* translators: %s: the error from Klarna. */
+					__( 'A webhook of credentials that were changed or removed could not be removed from Klarna, and is listed as orphaned below: %s', 'klarna-payments-for-woocommerce' ),
+					$error->get_error_message()
+				)
+			);
+		}
+
+		$this->store_notices();
+	}
+
+	/**
+	 * Create the missing webhooks after the settings were saved from the settings page.
+	 *
+	 * @return void
+	 */
+	public function create_after_settings_save() {
+		$settings = get_option( 'woocommerce_klarna_payments_settings', array() );
+
+		if ( ! $this->is_one_step_enabled( $settings ) ) {
+			return;
+		}
+
+		$this->add_create_results( Manager::create_missing( $settings, wc_string_to_bool( $settings['testmode'] ?? 'no' ) ) );
+		$this->store_notices();
+	}
+
+	/**
+	 * Keep the collected notices for the current user's next page load, next to any already kept.
+	 *
+	 * @return void
+	 */
+	private function store_notices() {
+		if ( ! empty( $this->errors ) || ! empty( $this->messages ) ) {
+			$key      = self::NOTICES_TRANSIENT . get_current_user_id();
+			$existing = get_transient( $key );
+			$existing = is_array( $existing ) ? $existing : array();
+
+			set_transient(
+				$key,
+				array(
+					'errors'   => array_merge( $existing['errors'] ?? array(), $this->errors ),
+					'messages' => array_merge( $existing['messages'] ?? array(), $this->messages ),
+				),
+				MINUTE_IN_SECONDS * 5
+			);
+		}
+
+		$this->errors   = array();
+		$this->messages = array();
+	}
+
+	/**
+	 * Take the messages a settings save left for the current user.
+	 *
+	 * @return array{errors: string[], messages: string[]}
+	 */
+	public static function pull_notices() {
+		$key     = self::NOTICES_TRANSIENT . get_current_user_id();
+		$notices = get_transient( $key );
+
+		if ( false === $notices ) {
+			return array(
+				'errors'   => array(),
+				'messages' => array(),
+			);
+		}
+
+		delete_transient( $key );
+
+		return array(
+			'errors'   => (array) ( $notices['errors'] ?? array() ),
+			'messages' => (array) ( $notices['messages'] ?? array() ),
+		);
+	}
+
+	/**
+	 * Run the scheduled sync.
+	 *
+	 * @return void
+	 */
+	public function run_sync() {
+		if ( empty( Registry::all() ) && ! $this->is_one_step_enabled( get_option( 'woocommerce_klarna_payments_settings', array() ) ) ) {
+			return;
+		}
+
+		Manager::sync();
+	}
+
+	/**
+	 * Run an admin action.
+	 *
+	 * @param string $action The action.
+	 * @param string $target What the action is for.
+	 *
+	 * @throws \Exception If the action fails.
+	 * @return void
+	 */
+	private function process_action( $action, $target ) {
+		switch ( $action ) {
+			case self::CREATE_WEBHOOK_ACTION:
+				$this->create_webhook( $target );
+				break;
+			case self::SYNC_WEBHOOKS_ACTION:
+				$this->sync_webhooks();
+				break;
+			case self::DELETE_UNKNOWN_WEBHOOK_ACTION:
+				$this->throw_on_error( Manager::delete_unknown( $target ), __( 'Could not remove webhook', 'klarna-payments-for-woocommerce' ) );
+				$this->add_message( __( 'Webhook removed successfully.', 'klarna-payments-for-woocommerce' ) );
+				break;
+			default:
+				$this->process_entry_action( $action, $target );
+		}
+	}
+
+	/**
+	 * Run an admin action on one of this site's webhooks.
+	 *
+	 * @param string $action The action.
+	 * @param string $id     The entry ID.
+	 *
+	 * @throws \Exception If the action fails.
+	 * @return void
+	 */
+	private function process_entry_action( $action, $id ) {
+		$entry = Registry::get( $id );
+
+		if ( null === $entry ) {
+			throw new \Exception( esc_html__( 'The webhook is no longer registered.', 'klarna-payments-for-woocommerce' ) );
+		}
+
+		$name = AdminView::account_name( $entry['credentials_country'] );
+
+		if ( self::FORGET_WEBHOOK_ACTION === $action ) {
+			Registry::remove( $entry['id'] );
+			Logger::log( 'Webhook forgotten on request, Klarna was not contacted', array( 'webhook_id' => $entry['webhook_id'] ) );
+			/* translators: %s: the credentials, for example "Sweden". */
+			$this->add_message( sprintf( __( 'The webhook for %s was removed from this site. It is left as it is in Klarna.', 'klarna-payments-for-woocommerce' ), $name ) );
+			return;
+		}
+
+		$set = Manager::credentials_for( $entry );
+		if ( null === $set ) {
+			throw new \Exception( esc_html__( 'The credentials this webhook was created with are no longer configured, so Klarna cannot be asked to change it.', 'klarna-payments-for-woocommerce' ) );
+		}
+
+		switch ( $action ) {
+			case self::SIMULATE_WEBHOOK_ACTION:
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->throw_on_error( Manager::simulate( $entry, $set ), sprintf( __( 'Test webhook for %s failed', 'klarna-payments-for-woocommerce' ), $name ) );
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->add_message( sprintf( __( 'Test webhook for %s received. Klarna sent a test notification and this site received and verified it.', 'klarna-payments-for-woocommerce' ), $name ) );
+				break;
+			case self::DELETE_WEBHOOK_ACTION:
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->throw_on_error( Manager::delete( $entry, $set ), sprintf( __( 'Could not remove the webhook for %s', 'klarna-payments-for-woocommerce' ), $name ) );
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->add_message( sprintf( __( 'Webhook for %s removed.', 'klarna-payments-for-woocommerce' ), $name ) );
+				break;
+			case self::RECREATE_WEBHOOK_ACTION:
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->throw_on_error( Manager::delete( $entry, $set ), sprintf( __( 'Could not remove the webhook for %s', 'klarna-payments-for-woocommerce' ), $name ) );
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->throw_on_error( Manager::create( $set ), sprintf( __( 'Could not create the webhook for %s', 'klarna-payments-for-woocommerce' ), $name ) );
+				/* translators: %s: the credentials, for example "Sweden". */
+				$this->add_message( sprintf( __( 'Webhook for %s created.', 'klarna-payments-for-woocommerce' ), $name ) );
+				break;
+		}
+	}
+
+	/**
+	 * Create the webhook of one account, or of every account of the store's mode that has none.
+	 *
+	 * @param string $country_code The settings country code of the account's set. Empty for every account.
+	 *
+	 * @throws \Exception If creating a webhook fails.
+	 * @return void
+	 */
+	private function create_webhook( $country_code ) {
+		$sets = CredentialSets::current();
+
+		if ( '' === $country_code ) {
+			$result = Manager::create_missing( ApiCredentialsUtility::get_plugin_settings(), ApiCredentialsUtility::is_test_mode() );
+			$this->add_create_results( $result );
+
+			if ( empty( $result['created'] ) && empty( $result['errors'] ) && empty( $result['unavailable'] ) ) {
+				$this->add_message( __( 'Every set of credentials already has a webhook.', 'klarna-payments-for-woocommerce' ) );
+			}
+			return;
+		}
+
+		if ( ! isset( $sets[ $country_code ] ) ) {
+			throw new \Exception( esc_html__( 'No credentials are configured for this webhook.', 'klarna-payments-for-woocommerce' ) );
+		}
+
+		$name = AdminView::account_name( $country_code );
+
+		if ( ! Manager::is_one_step_available( AdminView::account_for( $country_code ) ?? $sets[ $country_code ] ) ) {
+			/* translators: %s: the credentials, for example "Sweden". */
+			throw new \Exception( esc_html( sprintf( __( 'One step Express Checkout is not available for %s, so no webhook was created.', 'klarna-payments-for-woocommerce' ), $name ) ) );
+		}
+
+		if ( null !== Manager::active_entry( $sets[ $country_code ] ) ) {
+			/* translators: %s: the credentials, for example "Sweden". */
+			$this->add_message( sprintf( __( '%s already has a webhook.', 'klarna-payments-for-woocommerce' ), $name ) );
+			return;
+		}
+
+		/* translators: %s: the credentials, for example "Sweden". */
+		$this->throw_on_error( Manager::create( $sets[ $country_code ] ), sprintf( __( 'Could not create the webhook for %s', 'klarna-payments-for-woocommerce' ), $name ) );
+		/* translators: %s: the credentials, for example "Sweden". */
+		$this->add_message( sprintf( __( 'Webhook for %s created.', 'klarna-payments-for-woocommerce' ), $name ) );
+	}
+
+	/**
+	 * Add a message per created webhook and an error per failure, each naming its credentials.
+	 *
+	 * @param array $result The result of Manager::create_missing().
+	 *
+	 * @return void
+	 */
+	private function add_create_results( $result ) {
+		foreach ( array_keys( $result['created'] ) as $country_code ) {
+			/* translators: %s: the credentials, for example "Sweden". */
+			$this->add_message( sprintf( __( 'Webhook for %s created.', 'klarna-payments-for-woocommerce' ), AdminView::account_name( (string) $country_code ) ) );
+		}
+
+		foreach ( $result['errors'] as $country_code => $error ) {
+			/* translators: 1: the credentials, for example "Sweden", 2: the error from Klarna. */
+			$this->add_error( sprintf( __( 'Could not create the webhook for %1$s: %2$s', 'klarna-payments-for-woocommerce' ), AdminView::account_name( (string) $country_code ), $error->get_error_message() ) );
+		}
+
+		foreach ( $result['unavailable'] ?? array() as $country_code ) {
+			/* translators: %s: the credentials, for example "Sweden". */
+			$this->add_message( sprintf( __( 'No webhook was created for %s, One step Express Checkout is not available for these credentials.', 'klarna-payments-for-woocommerce' ), AdminView::account_name( (string) $country_code ) ) );
+		}
+	}
+
+	/**
+	 * Compare the webhooks with Klarna now.
+	 *
+	 * @return void
+	 */
+	private function sync_webhooks() {
+		$errors = Manager::sync();
+
+		foreach ( $errors as $error ) {
+			/* translators: %s: the error from Klarna. */
+			$this->add_error( sprintf( __( 'Could not list the webhooks in Klarna: %s', 'klarna-payments-for-woocommerce' ), $error->get_error_message() ) );
+		}
+
+		if ( empty( $errors ) ) {
+			$this->add_message( __( 'Webhooks checked with Klarna.', 'klarna-payments-for-woocommerce' ) );
+		}
+	}
+
+	/**
+	 * Is the one step flow enabled in a settings array?
+	 *
+	 * @param mixed $settings The Klarna Payments settings.
+	 *
+	 * @return bool
+	 */
+	private function is_one_step_enabled( $settings ) {
+		$settings = is_array( $settings ) ? $settings : array();
+
+		return 'yes' === ( $settings['kec_enabled'] ?? 'no' )
+			&& 'one_step' === ( $settings['kec_flow'] ?? 'two_step' )
+			&& PluginFeatures::is_available( Features::KEC_ONE_STEP );
+	}
+
+	/**
+	 * Throw the message of a failed action.
+	 *
+	 * @param mixed  $result  The result of the action.
+	 * @param string $message What failed.
+	 *
+	 * @throws \Exception If the result is an error.
+	 * @return void
+	 */
+	private function throw_on_error( $result, $message ) {
+		if ( is_wp_error( $result ) ) {
+			throw new \Exception( esc_html( $message . ': ' . $result->get_error_message() ) );
+		}
+	}
+
+	/**
+	 * Get the nonce action of an admin action and its target.
+	 *
+	 * @param string $action The action.
+	 * @param string $target The target.
+	 *
+	 * @return string
+	 */
+	private static function nonce_action( $action, $target ) {
+		return '' === $target ? "kec_$action" : "kec_{$action}_{$target}";
 	}
 
 	/**
@@ -112,190 +476,6 @@ class WebhookSetup {
 	 */
 	private function add_error( $message ) {
 		$this->errors[] = $message;
-	}
-
-	/**
-	 * Trigger a test webhook delivery from Klarna.
-	 *
-	 * @throws \Exception If the webhook simulation request fails.
-	 * @return void
-	 */
-	private function simulate_webhook() {
-		$webhook = $this->kec->settings()->get_webhook();
-
-		if ( empty( $webhook ) ) {
-			Logger::warning( 'Test webhook not sent, no webhook is registered', $this->get_account_context() );
-			$message = __( 'No webhook is registered, so no test webhook could be sent. Create the webhook first.', 'klarna-payments-for-woocommerce' );
-			throw new \Exception( esc_html( $message ) );
-		}
-
-		$response = Requests::simulate_webhook( $webhook['webhook_id'], 'payment.request.state-change.submitted', 'v2' );
-
-		if ( is_wp_error( $response ) ) {
-			$this->log_failure( 'Test webhook could not be sent', $response, array( 'webhook_id' => $webhook['webhook_id'] ) );
-			$message = __( 'Could not send test webhook', 'klarna-payments-for-woocommerce' );
-			throw new \Exception( esc_html( $message ) );
-		}
-
-		Logger::log( 'Test webhook sent', array( 'webhook_id' => $webhook['webhook_id'] ) + $this->get_account_context() );
-		$this->add_message( __( 'Test webhook sent successfully.', 'klarna-payments-for-woocommerce' ) );
-	}
-
-	/**
-	 * Delete the webhook and signing key in Klarna.
-	 *
-	 * @throws \Exception If deleting the webhook or signing key fails.
-	 * @return void
-	 */
-	private function delete_webhook() {
-		$signing_key = $this->kec->settings()->get_signing_key();
-		$webhook     = $this->kec->settings()->get_webhook();
-
-		if ( empty( $signing_key ) && empty( $webhook ) ) {
-			Logger::log( 'Nothing to remove, no webhook or signing key is stored' );
-			$this->add_message( __( 'No webhook is registered, so there was nothing to remove.', 'klarna-payments-for-woocommerce' ) );
-			return;
-		}
-
-		if ( ! empty( $webhook ) ) {
-			$delete_webhook_response = Requests::delete_webhook( $webhook['webhook_id'] );
-
-			if ( is_wp_error( $delete_webhook_response ) ) {
-				$this->log_failure( 'Webhook could not be removed', $delete_webhook_response, array( 'webhook_id' => $webhook['webhook_id'] ) );
-				$message = __( 'Could not remove webhook', 'klarna-payments-for-woocommerce' );
-				throw new \Exception( esc_html( $message ) );
-			}
-
-			delete_option( 'kec_webhook' );
-			Logger::log( 'Webhook removed', array( 'webhook_id' => $webhook['webhook_id'] ) + $this->get_account_context() );
-		}
-
-		if ( ! empty( $signing_key ) ) {
-			$delete_signing_key_response = Requests::delete_signing_key( $signing_key['signing_key_id'] );
-
-			if ( is_wp_error( $delete_signing_key_response ) ) {
-				$this->log_failure( 'Signing key could not be removed', $delete_signing_key_response, array( 'signing_key_id' => $signing_key['signing_key_id'] ) );
-				$message = __( 'Could not remove signing key', 'klarna-payments-for-woocommerce' );
-				throw new \Exception( esc_html( $message ) );
-			}
-
-			delete_option( 'kec_signing_key' );
-			Logger::log( 'Signing key removed', array( 'signing_key_id' => $signing_key['signing_key_id'] ) );
-		}
-
-		$this->add_message( __( 'Webhook removed successfully.', 'klarna-payments-for-woocommerce' ) );
-	}
-
-	/**
-	 * Create a signing key for the webhook in Klarna.
-	 *
-	 * @throws \Exception If the signing key creation request fails.
-	 * @return array|\WP_Error
-	 */
-	public function create_signing_key() {
-		$response = Requests::create_signing_key();
-
-		if ( is_wp_error( $response ) ) {
-			$this->log_failure( 'Signing key could not be created', $response );
-			$message = __( 'Could not create signing key', 'klarna-payments-for-woocommerce' );
-			throw new \Exception( esc_html( $message ) );
-		}
-
-		$this->kec->settings()->update_setting( 'kec_signing_key', $response );
-
-		// Only the ID is logged, the key itself is the secret that signs every notification.
-		Logger::log( 'Signing key created', array( 'signing_key_id' => $response['signing_key_id'] ?? '' ) + $this->get_account_context() );
-
-		return $response;
-	}
-
-	/**
-	 * Create the webhook in Klarna.
-	 *
-	 * @throws \Exception If the webhook creation request fails.
-	 * @return void
-	 */
-	public function create_webhook() {
-		$stored_webhook = $this->kec->settings()->get_webhook();
-		if ( ! empty( $stored_webhook ) ) {
-			Logger::log( 'Webhook not created, one is already stored', array( 'webhook_id' => $stored_webhook['webhook_id'] ?? '' ) );
-			$this->add_message( __( 'A webhook is already registered.', 'klarna-payments-for-woocommerce' ) );
-			return;
-		}
-
-		$signing_key = $this->kec->settings()->get_signing_key();
-		if ( empty( $signing_key ) ) {
-			$signing_key = $this->create_signing_key();
-		}
-
-		if ( is_wp_error( $signing_key ) ) {
-			$message = __( 'Could not create a signing key with Klarna for the webhook.', 'klarna-payments-for-woocommerce' );
-			throw new \Exception( esc_html( $message ) );
-		}
-
-		$url           = get_rest_url( null, '/klarna/v1/kec/notifications' );
-		$event_types   = array(
-			'payment.request.state-change.completed',
-			'payment.request.state-change.expired',
-		);
-		$event_version = 'v2';
-		$signing_key   = $this->kec->settings()->get_signing_key();
-
-		$response = Requests::create_webhook( $url, $event_types, $event_version, $signing_key['signing_key_id'] );
-
-		if ( is_wp_error( $response ) ) {
-			$this->log_failure( 'Webhook could not be created', $response, array( 'url' => $url ) );
-			$message = __( 'Could not create webhook with Klarna', 'klarna-payments-for-woocommerce' );
-			throw new \Exception( esc_html( $message ) );
-		}
-
-		$this->kec->settings()->update_setting( 'kec_webhook', $response );
-
-		Logger::log(
-			'Webhook created',
-			array(
-				'webhook_id'     => $response['webhook_id'] ?? '',
-				'signing_key_id' => $signing_key['signing_key_id'],
-				'url'            => $url,
-				'event_types'    => $event_types,
-			) + $this->get_account_context()
-		);
-		$this->add_message( __( 'Webhook created successfully.', 'klarna-payments-for-woocommerce' ) );
-	}
-
-	/**
-	 * Get the Klarna account the webhook requests are sent with, the same way the requests resolve it.
-	 *
-	 * @return array The country, test mode and merchant ID. Never the shared secret.
-	 */
-	private function get_account_context() {
-		$country     = kp_get_klarna_country();
-		$credentials = ApiCredentialsUtility::resolve_for_request( $country, get_woocommerce_currency() );
-
-		return array(
-			'country'     => $country,
-			'test_mode'   => ApiCredentialsUtility::is_test_mode(),
-			'merchant_id' => is_wp_error( $credentials ) ? $credentials->get_error_message() : ( $credentials['merchant_id'] ?? '' ),
-		);
-	}
-
-	/**
-	 * Log a failed webhook request with the error Klarna or WordPress returned.
-	 *
-	 * @param string    $title   What failed.
-	 * @param \WP_Error $error   The error from the request.
-	 * @param array     $context Additional details to log.
-	 *
-	 * @return void
-	 */
-	private function log_failure( $title, $error, $context = array() ) {
-		Logger::warning(
-			$title,
-			array(
-				'error_code'    => $error->get_error_code(),
-				'error_message' => $error->get_error_message(),
-			) + $context + $this->get_account_context()
-		);
 	}
 
 	/**

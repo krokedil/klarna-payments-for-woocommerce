@@ -11,6 +11,50 @@ defined( 'ABSPATH' ) || exit;
  */
 abstract class Base extends \KP_Requests {
 	/**
+	 * A credential set to send the request with instead of resolving one, see CredentialSets.
+	 *
+	 * @var array|null
+	 */
+	private $credential_set = null;
+
+	/**
+	 * Class constructor.
+	 *
+	 * The credential set is taken out of the arguments, so its secret never reaches the request log.
+	 *
+	 * @param array $arguments Arguments to pass to the request. 'credentials' takes a credential set.
+	 *
+	 * @return void
+	 */
+	public function __construct( $arguments = array() ) {
+		if ( ! empty( $arguments['credentials'] ) && is_array( $arguments['credentials'] ) ) {
+			$this->credential_set = $arguments['credentials'];
+		}
+		unset( $arguments['credentials'] );
+
+		parent::__construct( $arguments );
+	}
+
+	/**
+	 * Use the credential set passed to the request, if there is one.
+	 *
+	 * @param array $arguments The request arguments.
+	 *
+	 * @return array|\WP_Error|null
+	 */
+	protected function resolve_credentials( $arguments ) {
+		if ( null === $this->credential_set ) {
+			return parent::resolve_credentials( $arguments );
+		}
+
+		return array(
+			'country_code'  => $this->credential_set['country_code'] ?? '',
+			'merchant_id'   => $this->credential_set['merchant_id'] ?? '',
+			'shared_secret' => $this->credential_set['shared_secret'] ?? '',
+		);
+	}
+
+	/**
 	 * Get the base URL for the request.
 	 *
 	 * @param string $country  The country code.
@@ -19,10 +63,10 @@ abstract class Base extends \KP_Requests {
 	 * @return string
 	 */
 	protected function get_base_url( $country, $settings ) {
-		$testmode    = wc_string_to_bool( $settings['testmode'] ?? 'no' );
-		$environment = $testmode ? 'test' : '';
+		// A credential set belongs to one environment, whichever mode the store is in now.
+		$testmode = isset( $this->credential_set['testmode'] ) ? (bool) $this->credential_set['testmode'] : wc_string_to_bool( $settings['testmode'] ?? 'no' );
 
-		return "https://api-global.{$environment}.klarna.com/";
+		return $testmode ? 'https://api-global.test.klarna.com/' : 'https://api-global.klarna.com/';
 	}
 
 	/**
