@@ -2,6 +2,7 @@
 
 namespace Krokedil\Klarna\ExpressCheckout\Api\Notifications;
 
+use Krokedil\Klarna\ExpressCheckout\Logger;
 use Krokedil\Klarna\PluginFeatures;
 use Krokedil\Klarna\ExpressCheckout\Interfaces\AcquiringPartnerIntegration;
 
@@ -94,6 +95,52 @@ abstract class Handler {
 		$this->ensure_valid_order( $order, $payment_request_id );
 
 		return $order;
+	}
+
+	/**
+	 * Whether the order is still waiting for its payment, so a notification may still change it.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return bool
+	 */
+	protected function awaits_payment( $order ) {
+		$statuses = apply_filters( 'woocommerce_valid_order_statuses_for_payment', array( 'pending', 'failed' ), $order ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
+
+		return empty( $order->get_date_paid() ) && $order->has_status( $statuses );
+	}
+
+	/**
+	 * Whether a notification has already settled the order, so a later one must not change it.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return bool
+	 */
+	protected function is_order_handled( $order ) {
+		return ! $this->awaits_payment( $order ) || ! empty( $order->get_meta( '_kec_redirect_url' ) );
+	}
+
+	/**
+	 * Log a notification that was ignored because the order no longer waits for it.
+	 *
+	 * @param string    $event The notification event, for the log.
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return null
+	 */
+	protected function ignore_handled_order( $event, $order ) {
+		Logger::log(
+			"Ignored a repeated {$event} notification, the order was already handled",
+			array(
+				'order_status' => $order->get_status(),
+				'paid'         => ! empty( $order->get_date_paid() ),
+				'has_redirect' => ! empty( $order->get_meta( '_kec_redirect_url' ) ),
+			),
+			$order
+		);
+
+		return null;
 	}
 
 	/**
