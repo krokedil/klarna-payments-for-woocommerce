@@ -56,8 +56,7 @@ class PaymentStateCompleted extends Handler {
 
 		$order = $this->get_wc_order_by_payment_request_id( $payment_request_id );
 
-		// A redirect URL is only stored once a completed notification has been handled, which an acquiring partner that confirms later leaves pending.
-		if ( ! $this->awaits_payment( $order ) || ! empty( $order->get_meta( '_kec_redirect_url' ) ) ) {
+		if ( $this->is_order_handled( $order ) ) {
 			return $this->ignore_handled_order( 'completed', $order );
 		}
 

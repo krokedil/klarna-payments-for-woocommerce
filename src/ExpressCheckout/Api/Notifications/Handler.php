@@ -111,6 +111,17 @@ abstract class Handler {
 	}
 
 	/**
+	 * Whether a notification has already settled the order, so a later one must not change it.
+	 *
+	 * @param \WC_Order $order The WooCommerce order.
+	 *
+	 * @return bool
+	 */
+	protected function is_order_handled( $order ) {
+		return ! $this->awaits_payment( $order ) || ! empty( $order->get_meta( '_kec_redirect_url' ) );
+	}
+
+	/**
 	 * Log a notification that was ignored because the order no longer waits for it.
 	 *
 	 * @param string    $event The notification event, for the log.

@@ -42,7 +42,7 @@ class PaymentStateExpired extends Handler {
 
 		$order = $this->get_wc_order_by_payment_request_id( $payment_request_id );
 
-		if ( ! $this->awaits_payment( $order ) ) {
+		if ( $this->is_order_handled( $order ) ) {
 			return $this->ignore_handled_order( 'expired', $order );
 		}
 

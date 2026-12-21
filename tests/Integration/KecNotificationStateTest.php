@@ -93,6 +93,16 @@ class KecNotificationStateTest extends IntegrationTestCase {
 		$this->assertSame( $status, $this->reload( $order )->get_status() );
 	}
 
+	/** An acquiring partner that confirms later leaves the order pending after the completed payment was handled. */
+	public function test_an_expired_notification_does_not_cancel_a_completed_payment_awaiting_confirmation(): void {
+		$order = $this->haveOneStepOrder();
+		$this->completePayment( $order );
+
+		( new PaymentStateExpired() )->handle_notification( $this->payload( 'EXPIRED' ) );
+
+		$this->assertSame( 'pending', $this->reload( $order )->get_status() );
+	}
+
 	public function test_an_expired_notification_cancels_an_order_awaiting_payment(): void {
 		$order = $this->haveOneStepOrder();
 
