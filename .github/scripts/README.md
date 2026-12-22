@@ -30,6 +30,7 @@ Key settings:
 - `PLUGIN_FILE` - Main plugin file name
 - `VERSION_CONSTANT_NAME` - Name of your version constant
 - `CHANGELOG_FILE` - Standalone changelog file (optional, set to empty if not used)
+- `README_CHANGELOG_URL` - Link to the full changelog, shown in the readme (optional, leave empty for no link)
 - `CHECK_WORDPRESS_COMPAT` - Enable/disable WordPress compatibility checks
 - `CHECK_WOOCOMMERCE_COMPAT` - Enable/disable WooCommerce compatibility checks
 - `MONITORED_EXTENSIONS` - File extensions that trigger changelog requirements
@@ -93,7 +94,7 @@ What it does:
   - Updates version in `readme.txt` (Stable tag)
   - Updates version in plugin file header
   - Updates version constant (if exists)
-  - Appends changelog to `readme.txt`
+  - Replaces the changelog in `readme.txt` with the new release and a link to the full history (or adds to it if there is no `changelog.txt`)
   - Updates `changelog.txt` with new version (if file exists)
   - Archives changelog files to backup directory
 

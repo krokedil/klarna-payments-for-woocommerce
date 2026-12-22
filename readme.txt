@@ -75,27 +75,6 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 * Fix           - Fixed capture, cancel, update and refund failing with "Klarna Payments credentials are missing" when "Combine EU credentials" is enabled. This affected orders and subscription renewals from purchases made before the setting was enabled.
 * Fix           - Fixed Klarna Express Checkout orders being left unpaid with "Klarna payment was not approved." when the customer chose to create an account on the checkout page.
 
-= 2026-12-09    - version 4.14.2 =
-* Tweak         - Klarna Express Checkout (one step) now locks the order while Klarna confirms the payment, and puts the order on hold instead of completing it if the order total does not match the amount Klarna authorized.
-* Tweak         - The payment authorization callback from Klarna now carries a secret that belongs to the Klarna session, and a callback without it is refused. Repeated callbacks are limited per Klarna session, so the endpoint can no longer be used to queue background jobs and requests to Klarna in volume.
-* Tweak         - The key that verifies Klarna Express Checkout notifications is now masked in the log, like other credentials.
-* Tweak         - Klarna Express Checkout (two step) no longer sends an order that is already paid to Klarna a second time, so the link to the original Klarna order is kept for capture and refund.
-* Tweak         - When a customer with an existing store account signs in with Klarna for the first time, only their address details are updated. Their password, role and other account settings are kept.
-* Tweak         - Removed the "Combine payment methods" setting at Klarna's request. Klarna is now always shown as one payment method per Klarna payment category. Stores that had the setting enabled switch back automatically when they update.
-
-= 2026-12-02    - version 4.14.1 =
-* Tweak         - The Sign in with Klarna settings now link to the documented siwk_scope filter instead of an outdated external page, and note that every additional scope must be enabled for the client in the Klarna Merchant Portal.
-* Tweak         - Order management errors are now logged when Klarna cannot be reached, and the order note includes the reason.
-* Tweak         - Resolved findings from the WooCommerce.com code tests.
-* Tweak         - The notice about the separate Klarna Order Management plugin is now also shown to merchants who use Kustom Checkout.
-* Tweak         - The capture order note now shows the amount actually captured, adds the order total when the two differ, and says whether the Klarna order is fully captured.
-* Fix           - The feature availability check now works with older Klarna API credentials that are not prefixed klarna_, so merchants no longer need to generate new credentials to avoid an "Invalid credentials" error when saving the settings.
-* Fix           - Klarna Express Checkout (one step) now sends the product ID as the line item reference when a product has no SKU, the same as the regular Klarna checkout, instead of sending an empty reference.
-* Fix           - Klarna Express Checkout one-step orders now follow Klarna's fraud assessment in the same way as the regular checkout.
-* Fix           - The Klarna On-Site Messaging shortcode now works wherever it is rendered, so placements added through page builders, headers, footers or theme templates show up instead of staying empty.
-* Fix           - Klarna Express Checkout (two step) now shows an error notice on the cart and product page when the payment can't be started, instead of doing nothing.
-* Fix           - The Klarna order management box no longer offers Capture or Cancel for an order that has order management turned off or has not been paid, and hides the actions dropdown when there is nothing to choose.
-
 [See changelog for all versions](https://plugins.svn.wordpress.org/klarna-payments-for-woocommerce/trunk/changelog.txt).
 
 == Upgrade Notice ==

@@ -144,20 +144,35 @@ if [[ "${1:-}" == "u" || "${1:-}" == "update" ]]; then
 
   if [[ -f "$README_FILE" ]]; then
     changelog_content=$(print_changelog)
-    awk -v new_content="$changelog_content" '
-      BEGIN { added=0 }
+    # Only the latest release stays in the readme when the full history is kept in the changelog file.
+    replace_changelog=0
+    if [[ -n "$CHANGELOG_FILE" && -f "$CHANGELOG_FILE" ]]; then
+      replace_changelog=1
+      if [[ -n "${README_CHANGELOG_URL:-}" ]]; then
+        changelog_content+=$'\n\n'"[See changelog for all versions]($README_CHANGELOG_URL)."
+      fi
+    fi
+    # Passed through the environment, since awk -v would interpret backslashes in the entries.
+    NEW_CONTENT="$changelog_content" awk -v replace="$replace_changelog" '
+      BEGIN { added=0; skip=0 }
       /^== Changelog ==/ {
         print;
         if (added==0) {
-          print new_content;
+          print ENVIRON["NEW_CONTENT"];
           print "";
           added=1;
+          skip=replace;
         }
         next
       }
-      { print }
+      /^== / { skip=0 }
+      !skip { print }
     ' "$README_FILE" > "$README_FILE.tmp" && mv "$README_FILE.tmp" "$README_FILE"
-    info "Appended changelog to $README_FILE"
+    if [[ $replace_changelog -eq 1 ]]; then
+      info "Replaced the changelog in $README_FILE with version $suggested_version"
+    else
+      info "Added changelog to $README_FILE"
+    fi
   else
     error "Cannot append changelog; $README_FILE not found."
   fi
