@@ -179,15 +179,15 @@ class KP_Subscription {
 					$renewal_order->add_order_note( sprintf( __( 'Subscription payment made with Klarna. Klarna order id: %s', 'klarna-payments-for-woocommerce' ), $klarna_order_id ) );
 				} else {
 					// Neither paid nor failed: a failed renewal can be retried or paid again by the customer, which would charge them twice.
-					// The Klarna order id is stored, so a pending order notification from Klarna completes or cancels the renewal later.
+					// The Klarna order id is stored, so the pending order listener can complete or cancel the renewal later.
 					$outcome = 'on-hold';
 					$renewal_order->update_status(
 						'on-hold',
 						'PENDING' === $fraud_status
 							/* translators: [merchant-facing]. Klarna order id. */
-							? sprintf( __( 'Subscription payment with Klarna is pending review by Klarna. Klarna order id: %s', 'klarna-payments-for-woocommerce' ), $klarna_order_id )
+							? sprintf( __( 'Subscription payment with Klarna is pending review by Klarna. Klarna order id: %s.', 'klarna-payments-for-woocommerce' ), $klarna_order_id )
 							/* translators: [merchant-facing]. 1: Klarna order id, 2: Fraud status returned by Klarna. */
-							: sprintf( __( 'Klarna did not confirm the subscription payment. Check Klarna order %1$s in the Klarna merchant portal before shipping. Fraud status: %2$s', 'klarna-payments-for-woocommerce' ), $klarna_order_id, $fraud_status )
+							: sprintf( __( 'Klarna did not confirm the subscription payment. Check Klarna order %1$s in the Klarna merchant portal before shipping. Fraud status: %2$s.', 'klarna-payments-for-woocommerce' ), $klarna_order_id, '' === $fraud_status ? __( 'none', 'klarna-payments-for-woocommerce' ) : $fraud_status )
 					);
 				}
 			}

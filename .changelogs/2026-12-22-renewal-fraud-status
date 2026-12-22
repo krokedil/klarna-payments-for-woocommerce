@@ -1,4 +1,4 @@
 Type: Fix
 Needs Documentation: no
 
-A subscription renewal is now only marked as paid when Klarna accepts it. A renewal Klarna rejects is marked as failed, and one Klarna puts under review is set to on-hold until Klarna's pending order notification completes or cancels it.
+A subscription renewal is now only marked as paid when Klarna accepts it. A renewal Klarna rejects is marked as failed, and one Klarna puts under review is set to on-hold until Klarna's review is resolved.

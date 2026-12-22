@@ -81,22 +81,7 @@ class SubscriptionsTest extends IntegrationTestCase {
 	 * @dataProvider provide_renewals
 	 */
 	public function test_a_renewal_charges_the_recurring_token( ?string $fraud_status, string $subscription_status, string $renewal_status, string $note, bool $stores_klarna_order ): void {
-		$parent = $this->haveOrder(
-			[
-				'items'   => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ],
-				'billing' => $this->swedishAddress(),
-				'klarna'  => true,
-			]
-		);
-
-		// WooCommerce Subscriptions puts the subscription on hold before it charges the renewal.
-		$subscription = $this->haveSubscriptionFor( $parent, [ 'status' => 'on-hold' ] );
-		\KP_Subscription::save_recurring_token( $parent->get_id(), 'customer-token-1' );
-
-		$renewal = $this->haveRenewalOrderFor(
-			$this->reload( $subscription ),
-			[ 'items' => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ], 'billing' => $this->swedishAddress() ]
-		);
+		[ $subscription, $renewal ] = $this->haveRenewalDue();
 
 		if ( null === $fraud_status ) {
 			$this->willRejectWith( '/tokens/customer-token-1/order', 'The token was revoked' );
@@ -155,6 +140,59 @@ class SubscriptionsTest extends IntegrationTestCase {
 			'rejected by Klarna'         => [ 'REJECTED', 'failed', 'pending', 'Subscription payment was rejected by Klarna. Klarna order id: klarna-renewal-1', false ],
 			'stopped by Klarna'          => [ 'STOPPED', 'failed', 'pending', 'Subscription payment was rejected by Klarna. Klarna order id: klarna-renewal-1', false ],
 			'a refused charge'           => [ null, 'failed', 'pending', 'Subscription payment failed with Klarna. Reason:', false ],
+		];
+	}
+
+	/**
+	 * A renewal Klarna held for review is resolved by Klarna's verdict through
+	 * the pending order listener, like any other order. Reactivating the
+	 * subscription is left to WooCommerce Subscriptions, which this suite
+	 * fakes, so only the renewal order is asserted.
+	 *
+	 * @dataProvider provide_review_verdicts
+	 */
+	public function test_a_renewal_held_for_review_is_resolved_by_klarnas_verdict( string $verdict, string $renewal_status, bool $paid ): void {
+		// The legacy post datastore warns about the listener's meta_query, which WPTestCase fails on. HPOS does not.
+		if ( ! kp_is_hpos_enabled() ) {
+			$this->setExpectedIncorrectUsage( 'WC_Order_Data_Store_CPT::query' );
+		}
+
+		// A rejection mails the store admin.
+		add_filter( 'pre_wp_mail', '__return_true' );
+
+		[ , $renewal ] = $this->haveRenewalDue();
+
+		$this->willRespondWith(
+			[
+				'order_id'                  => 'klarna-renewal-1',
+				'fraud_status'              => 'PENDING',
+				'authorized_payment_method' => [ 'type' => 'invoice' ],
+			],
+			200,
+			'/tokens/customer-token-1/order'
+		);
+		$this->willRetrieveKlarnaOrder( [ 'order_id' => 'klarna-renewal-1' ] );
+
+		ob_start();
+		( new \KP_Subscription() )->process_scheduled_payment( 125.00, $renewal );
+		ob_end_clean();
+
+		$this->assertSame( 'on-hold', $this->statusOf( $renewal ), 'The renewal was not held for review to begin with.' );
+
+		$this->willRetrieveKlarnaOrder( [ 'order_id' => 'klarna-renewal-1', 'fraud_status' => $verdict ] );
+
+		\Krokedil\Klarna\OrderManagement\PendingOrders::notification_listener( 'klarna-renewal-1' );
+
+		$this->assertSame( $renewal_status, $this->statusOf( $renewal ) );
+		$this->assertSame( $paid, null !== $this->reload( $renewal )->get_date_paid() );
+		$this->assertKlarnaRequestCount( 0, '/cancel', 'A renewal Klarna rejected is not cancelled at Klarna as well.' );
+	}
+
+	/** @return array<string, array{0: string, 1: string, 2: bool}> */
+	public function provide_review_verdicts(): array {
+		return [
+			'accepted after review' => [ 'ACCEPTED', 'processing', true ],
+			'rejected after review' => [ 'REJECTED', 'cancelled', false ],
 		];
 	}
 
@@ -294,6 +332,32 @@ class SubscriptionsTest extends IntegrationTestCase {
 	}
 
 	/** The nonce the success URL carries, made for the current user. */
+	/**
+	 * A subscription on a recurring token with a renewal order due. WooCommerce
+	 * Subscriptions puts the subscription on hold before it charges the renewal.
+	 *
+	 * @return array{0: \WC_Order, 1: \WC_Order} The subscription and its renewal order.
+	 */
+	private function haveRenewalDue(): array {
+		$parent = $this->haveOrder(
+			[
+				'items'   => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ],
+				'billing' => $this->swedishAddress(),
+				'klarna'  => true,
+			]
+		);
+
+		$subscription = $this->haveSubscriptionFor( $parent, [ 'status' => 'on-hold' ] );
+		\KP_Subscription::save_recurring_token( $parent->get_id(), 'customer-token-1' );
+
+		$renewal = $this->haveRenewalOrderFor(
+			$this->reload( $subscription ),
+			[ 'items' => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ], 'billing' => $this->swedishAddress() ]
+		);
+
+		return [ $subscription, $renewal ];
+	}
+
 	private function changePaymentNonce( int $subscription_id ): string {
 		return wp_create_nonce( \KP_Subscription::change_payment_nonce_action( $subscription_id ) );
 	}
