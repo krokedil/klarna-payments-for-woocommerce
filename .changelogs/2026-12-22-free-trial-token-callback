@@ -1,0 +1,4 @@
+Type: Fix
+Needs Documentation: no
+
+When Klarna's authorization callback completes a free or trial subscription order, the recurring token used for later renewals is now created first. If Klarna cannot issue the token, the order is no longer completed, and a note on the order explains why.
