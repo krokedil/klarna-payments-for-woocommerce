@@ -388,20 +388,12 @@ class Settings {
 	}
 
 	/**
-	 * Show any success messages from the URL parameter as inline notices.
+	 * Show the success messages of the current user's last webhook action as inline notices.
 	 *
 	 * @return void
 	 */
 	public static function maybe_show_messages() {
-		if ( ! isset( $_GET['kec_messages'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return;
-		}
-
-		$messages = json_decode( base64_decode( wp_unslash( $_GET['kec_messages'] ) ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-
-		if ( ! is_array( $messages ) ) {
-			return;
-		}
+		$messages = WebhookSetup::take_notices( 'messages' );
 
 		foreach ( $messages as $message ) {
 			?>
@@ -417,20 +409,12 @@ class Settings {
 	}
 
 	/**
-	 * Show any error messages from the URL parameter as inline notices.
+	 * Show the errors of the current user's last webhook action as inline notices.
 	 *
 	 * @return void
 	 */
 	public static function maybe_show_errors() {
-		if ( ! isset( $_GET['kec_errors'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return;
-		}
-
-		$errors = json_decode( base64_decode( wp_unslash( $_GET['kec_errors'] ) ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-
-		if ( ! is_array( $errors ) ) {
-			return;
-		}
+		$errors = WebhookSetup::take_notices( 'errors' );
 
 		foreach ( $errors as $message ) {
 			?>

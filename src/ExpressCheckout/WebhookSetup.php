@@ -15,6 +15,16 @@ class WebhookSetup {
 	const DELETE_WEBHOOK_ACTION   = 'delete_webhook';
 
 	/**
+	 * Prefix of the per-user transients that carry the notices of a webhook action to the settings page.
+	 */
+	const NOTICES_TRANSIENT_PREFIX = 'kec_webhook_notices_';
+
+	/**
+	 * How long the notices wait for the settings page to show them, in seconds.
+	 */
+	const NOTICES_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Instance of the ExpressCheckout main class.
 	 *
 	 * @var \Krokedil\Klarna\ExpressCheckout
@@ -299,23 +309,59 @@ class WebhookSetup {
 	}
 
 	/**
-	 * Redirect to the settings page, appending any messages or errors as URL parameters.
+	 * Redirect to the settings page, storing any messages or errors for the current user to show there.
 	 *
 	 * @return void
 	 */
 	private function redirect_to_settings() {
-		$settings_url = KP_WC()->get_setting_link();
+		self::store_notices( 'errors', $this->errors );
+		self::store_notices( 'messages', $this->messages );
 
-		if ( ! empty( $this->errors ) ) {
-			$settings_url = add_query_arg( 'kec_errors', base64_encode( wp_json_encode( $this->errors ) ), $settings_url ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-		}
-
-		if ( ! empty( $this->messages ) ) {
-			$settings_url = add_query_arg( 'kec_messages', base64_encode( wp_json_encode( $this->messages ) ), $settings_url ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-		}
-
-		$settings_url = "$settings_url#klarna-payments-settings-kec_settings";
-		wp_safe_redirect( $settings_url );
+		wp_safe_redirect( KP_WC()->get_setting_link() . '#klarna-payments-settings-kec_settings' );
 		exit;
+	}
+
+	/**
+	 * Store notices for the current user, so the settings page can show them after the redirect.
+	 *
+	 * @param string   $type    The notice type, 'messages' or 'errors'.
+	 * @param string[] $notices The notices to store.
+	 *
+	 * @return void
+	 */
+	private static function store_notices( $type, $notices ) {
+		$user_id = get_current_user_id();
+
+		if ( empty( $notices ) || empty( $user_id ) ) {
+			return;
+		}
+
+		set_transient( self::NOTICES_TRANSIENT_PREFIX . "{$type}_{$user_id}", array_values( $notices ), self::NOTICES_TTL );
+	}
+
+	/**
+	 * Get and forget the notices stored for the current user, so each is shown once.
+	 *
+	 * @param string $type The notice type, 'messages' or 'errors'.
+	 *
+	 * @return string[]
+	 */
+	public static function take_notices( $type ) {
+		$user_id = get_current_user_id();
+
+		if ( empty( $user_id ) ) {
+			return array();
+		}
+
+		$key     = self::NOTICES_TRANSIENT_PREFIX . "{$type}_{$user_id}";
+		$notices = get_transient( $key );
+
+		if ( false === $notices ) {
+			return array();
+		}
+
+		delete_transient( $key );
+
+		return is_array( $notices ) ? array_filter( $notices, 'is_string' ) : array();
 	}
 }

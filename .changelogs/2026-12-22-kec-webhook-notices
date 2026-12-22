@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+The confirmation and error messages shown after creating, testing or removing the Express Checkout webhook are now stored for the admin who ran the action instead of being passed in the page address, so the settings page only shows messages the plugin itself produced.
