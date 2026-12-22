@@ -61,7 +61,7 @@ class CallbacksTest extends IntegrationTestCase {
 
 	/**
 	 * A free or trial subscription has no Klarna order to place. Its order is
-	 * only completed once Klarna has issued the token every renewal is charged
+	 * only completed once Klarna has issued the token that every renewal is charged
 	 * with.
 	 *
 	 * @dataProvider provide_free_trial_tokens
