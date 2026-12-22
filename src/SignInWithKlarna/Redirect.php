@@ -54,8 +54,8 @@ class Redirect {
 	 * @return void
 	 */
 	public function handle_redirect_callback() {
-		$response = wp_remote_get( plugin_dir_url( __FILE__ ) . 'templates/callback.html' );
-		$body     = wp_remote_retrieve_body( $response );
+		$template = __DIR__ . '/templates/callback.html';
+		$body     = is_readable( $template ) ? file_get_contents( $template ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file, not a remote request.
 
 		$page = null;
 		/**
