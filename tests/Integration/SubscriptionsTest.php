@@ -76,11 +76,11 @@ class SubscriptionsTest extends IntegrationTestCase {
 
 	/**
 	 * A renewal charged unattended: it must record its Klarna order id or it
-	 * cannot be reconciled.
+	 * cannot be reconciled, and only a renewal Klarna accepted is paid.
 	 *
 	 * @dataProvider provide_renewals
 	 */
-	public function test_a_renewal_charges_the_recurring_token( bool $succeeds, string $subscription_status, string $note ): void {
+	public function test_a_renewal_charges_the_recurring_token( ?string $fraud_status, string $subscription_status, string $renewal_status, string $note, bool $stores_klarna_order ): void {
 		$parent = $this->haveOrder(
 			[
 				'items'   => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ],
@@ -89,7 +89,8 @@ class SubscriptionsTest extends IntegrationTestCase {
 			]
 		);
 
-		$subscription = $this->haveSubscriptionFor( $parent );
+		// WooCommerce Subscriptions puts the subscription on hold before it charges the renewal.
+		$subscription = $this->haveSubscriptionFor( $parent, [ 'status' => 'on-hold' ] );
 		\KP_Subscription::save_recurring_token( $parent->get_id(), 'customer-token-1' );
 
 		$renewal = $this->haveRenewalOrderFor(
@@ -97,15 +98,19 @@ class SubscriptionsTest extends IntegrationTestCase {
 			[ 'items' => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ], 'billing' => $this->swedishAddress() ]
 		);
 
-		if ( $succeeds ) {
+		if ( null === $fraud_status ) {
+			$this->willRejectWith( '/tokens/customer-token-1/order', 'The token was revoked' );
+		} else {
 			$this->willRespondWith(
-				[ 'order_id' => 'klarna-renewal-1', 'authorized_payment_method' => [ 'type' => 'invoice' ] ],
+				[
+					'order_id'                  => 'klarna-renewal-1',
+					'fraud_status'              => $fraud_status,
+					'authorized_payment_method' => [ 'type' => 'invoice' ],
+				],
 				200,
 				'/tokens/customer-token-1/order'
 			);
 			$this->willRetrieveKlarnaOrder( [ 'order_id' => 'klarna-renewal-1' ] );
-		} else {
-			$this->willRejectWith( '/tokens/customer-token-1/order', 'The token was revoked' );
 		}
 
 		ob_start();
@@ -120,10 +125,16 @@ class SubscriptionsTest extends IntegrationTestCase {
 		$this->assertOrderHasNote( $renewal, $note );
 
 		// The charge resolves the subscription, not the renewal order it was billed on.
-		$this->assertSame( $subscription_status, $this->statusOf( $this->reload( $subscription ) ) );
+		$this->assertSame( $subscription_status, $this->statusOf( $subscription ) );
+		$this->assertSame( $renewal_status, $this->statusOf( $renewal ), 'Only Klarna\'s review may resolve a renewal it has not accepted.' );
 
-		if ( $succeeds ) {
-			$this->assertSame( 'klarna-renewal-1', $this->reload( $renewal )->get_meta( '_wc_klarna_order_id', true ) );
+		// The stored Klarna order id is what a pending order notification finds the renewal by.
+		$this->assertSame(
+			$stores_klarna_order ? 'klarna-renewal-1' : '',
+			(string) $this->reload( $renewal )->get_meta( '_wc_klarna_order_id', true )
+		);
+
+		if ( 'ACCEPTED' === $fraud_status ) {
 			$this->assertSame( 'klarna-renewal-1', $this->reload( $subscription )->get_transaction_id() );
 		}
 
@@ -134,12 +145,16 @@ class SubscriptionsTest extends IntegrationTestCase {
 		);
 	}
 
-	/** @return array<string, array{0: bool, 1: string, 2: string}> */
+	/** @return array<string, array{0: string|null, 1: string, 2: string, 3: string, 4: bool}> */
 	public function provide_renewals(): array {
 		return [
 			// A paid renewal reactivates the subscription rather than completing it.
-			'a successful charge' => [ true, 'active', 'Subscription payment made with Klarna. Klarna order id: klarna-renewal-1' ],
-			'a refused charge'    => [ false, 'failed', 'Subscription payment failed with Klarna. Reason:' ],
+			'accepted by Klarna'         => [ 'ACCEPTED', 'active', 'pending', 'Subscription payment made with Klarna. Klarna order id: klarna-renewal-1', true ],
+			'pending review by Klarna'   => [ 'PENDING', 'on-hold', 'on-hold', 'Subscription payment with Klarna is pending review by Klarna. Klarna order id: klarna-renewal-1', true ],
+			'no fraud status from Klarna' => [ '', 'on-hold', 'on-hold', 'Klarna did not confirm the subscription payment.', true ],
+			'rejected by Klarna'         => [ 'REJECTED', 'failed', 'pending', 'Subscription payment was rejected by Klarna. Klarna order id: klarna-renewal-1', false ],
+			'stopped by Klarna'          => [ 'STOPPED', 'failed', 'pending', 'Subscription payment was rejected by Klarna. Klarna order id: klarna-renewal-1', false ],
+			'a refused charge'           => [ null, 'failed', 'pending', 'Subscription payment failed with Klarna. Reason:', false ],
 		];
 	}
 
