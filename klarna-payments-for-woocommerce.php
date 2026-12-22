@@ -53,6 +53,7 @@ use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\KrokedilWooCommerce;
 use KrokedilKlarnaPaymentsDeps\Krokedil\Support\Logger;
 use KrokedilKlarnaPaymentsDeps\Krokedil\Support\SystemReport;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Required minimums and constants
  */
@@ -62,13 +63,16 @@ define( 'WC_KLARNA_PAYMENTS_MIN_WC_VER', '5.6.0' );
 define( 'WC_KLARNA_PAYMENTS_MAIN_FILE', __FILE__ );
 define( 'WC_KLARNA_PAYMENTS_PLUGIN_PATH', untrailingslashit( plugin_dir_path( __FILE__ ) ) );
 define( 'WC_KLARNA_PAYMENTS_PLUGIN_URL', untrailingslashit( plugin_dir_url( __FILE__ ) ) );
+// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
 
 if ( ! class_exists( 'WC_Klarna_Payments' ) ) {
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Class WC_Klarna_Payments
 	 */
 	class WC_Klarna_Payments {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 
 		/**
 		 * The reference the *Singleton* instance of this class.
@@ -290,7 +294,7 @@ if ( ! class_exists( 'WC_Klarna_Payments' ) ) {
 		 * @return void
 		 */
 		public function load_textdomain() {
-			load_plugin_textdomain( 'klarna-payments-for-woocommerce', false, plugin_basename( __DIR__ ) . '/languages' );
+			load_plugin_textdomain( 'klarna-payments-for-woocommerce', false, plugin_basename( __DIR__ ) . '/languages' ); // phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- Loads the translations bundled in /languages.
 		}
 
 
@@ -653,6 +657,7 @@ if ( ! class_exists( 'WC_Klarna_Payments' ) ) {
 		public static function get_pay_button_label() {
 
 			if ( isset( WC()->cart ) && 0 == WC()->cart->total ) { // phpcs:ignore
+				// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 				/* translators: [customer-facing]. */
 				/**
 				 * Filters the checkout pay button label shown for Klarna when the cart total is zero.
@@ -661,8 +666,10 @@ if ( ! class_exists( 'WC_Klarna_Payments' ) ) {
 				 * @param string $label The pay button label.
 				 */
 				return apply_filters( 'kp_blocks_order_button_label_free', __( 'Pay with Klarna (free)', 'klarna-payments-for-woocommerce' ) );
+				// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			}
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/* translators: [customer-facing]. */
 			/**
 			 * Filters the checkout pay button label shown for Klarna.
@@ -671,6 +678,7 @@ if ( ! class_exists( 'WC_Klarna_Payments' ) ) {
 			 * @param string $label The pay button label.
 			 */
 			return apply_filters( 'kp_blocks_order_button_label', __( 'Pay with Klarna', 'klarna-payments-for-woocommerce' ) );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		}
 	}
 	WC_Klarna_Payments::get_instance();

@@ -364,6 +364,7 @@ class OrderManagement {
 			}
 
 			// Changes are only possible if order is an allowed order status.
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the WooCommerce order statuses for which Klarna order updates are allowed.
 			 *
@@ -371,6 +372,7 @@ class OrderManagement {
 			 * @param string[] $statuses The allowed order statuses. Default array( 'on-hold' ).
 			 */
 			$allowed_statuses = apply_filters( 'kom_allowed_update_statuses', array( 'on-hold' ) );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			if ( ! in_array( $order->get_status(), $allowed_statuses, true ) ) {
 				return new \WP_Error( 'not_allowed_status', 'Order is not in allowed status.' );
 			}

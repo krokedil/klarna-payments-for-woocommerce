@@ -10,10 +10,12 @@ defined( 'ABSPATH' ) || exit;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\Cart\Cart;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\Order\Order;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  *  The main class for POST requests.
  */
 abstract class KP_Requests_Post extends KP_Requests {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 
 	/**
 	 * KP_Requests_Post constructor.
@@ -34,12 +36,13 @@ abstract class KP_Requests_Post extends KP_Requests {
 		$body = $this->get_body();
 
 		return apply_filters(
-			$this->request_filter,
+			$this->request_filter, // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Resolves to a prefixed wc_klarna_payments_* filter.
 			array(
 				'headers'    => $this->get_request_headers(),
 				'user-agent' => $this->get_user_agent(),
 				'method'     => $this->method,
 				'timeout'    =>
+					// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 					/**
 					 * Filters the timeout, in seconds, for Klarna API requests.
 					 *
@@ -47,7 +50,9 @@ abstract class KP_Requests_Post extends KP_Requests {
 					 * @param int $timeout The request timeout in seconds. Default 10.
 					 */
 					apply_filters( 'wc_kp_request_timeout', 10 ),
+					// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 				'body'       => wp_json_encode(
+					// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 					/**
 					 * Filters the request body sent to the Klarna API.
 					 *
@@ -56,6 +61,7 @@ abstract class KP_Requests_Post extends KP_Requests {
 					 * @param array $body The request body.
 					 */
 					apply_filters( 'kp_wc_api_request_args', $body )
+					// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 				),
 			)
 		);
@@ -90,6 +96,7 @@ abstract class KP_Requests_Post extends KP_Requests {
 		$customer_type = klarna_get_customer_type( $this->arguments['customer_type'] ?? get_option( 'woocommerce_klarna_payments_settings', array( 'customer_type' => 'b2c' ) )['customer_type'] );
 		$order_data    = new KP_Order_Data( $customer_type, $order_id );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the formatted Klarna order object used as the request body.
 		 *
@@ -102,6 +109,7 @@ abstract class KP_Requests_Post extends KP_Requests {
 			$order_data->get_klarna_order_object( $this->iframe_options ),
 			$order_id
 		);
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

@@ -12,10 +12,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // To prevent direct access to this file.
 }
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Class for WooCommerce settings page
  */
 class KP_Form_Fields {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Countries that have no special requirements, and can have their form section built automatically.
 	 *
@@ -609,6 +611,7 @@ class KP_Form_Fields {
 		add_filter( 'wc_gateway_klarna_payments_settings', array( __CLASS__, 'get_credential_section_fields' ), 1 );
 		add_filter( 'wc_gateway_klarna_payments_settings', array( __CLASS__, 'get_kp_section_fields' ), 2 );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the full array of settings fields rendered on the Klarna Payments settings page.
 		 *
@@ -617,7 +620,8 @@ class KP_Form_Fields {
 		 * @link https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#modify-the-klarna-payments-settings-fields
 		 * @param array $form_fields The WooCommerce settings form fields array.
 		 */
-		$form_fields        = apply_filters( 'wc_gateway_klarna_payments_settings', array() );
+		$form_fields = apply_filters( 'wc_gateway_klarna_payments_settings', array() );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$parsed_form_fields = array();
 
 		$has_section_end = true;

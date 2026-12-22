@@ -7,10 +7,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * KP_Update_Session class.
  */
 class KP_Update_Session extends KP_Requests_Post {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Class constructor.
 	 *

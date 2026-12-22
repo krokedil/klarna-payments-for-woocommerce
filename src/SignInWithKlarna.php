@@ -164,26 +164,32 @@ class SignInWithKlarna {
 		$locale = esc_attr( $this->settings->get( 'locale' ) );
 		$scope  = esc_attr( $this->settings->get( 'scope' ) );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the Klarna market used for the Sign in with Klarna button.
 		 *
 		 * @param string $market The market, as a two-letter country code.
 		 */
 		$market = apply_filters( 'siwk_market', $this->settings->get( 'market' ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the environment used for the Sign in with Klarna button.
 		 *
 		 * @param string $environment The Klarna environment, either 'playground' or 'production'.
 		 */
 		$environment = apply_filters( 'siwk_environment', wc_string_to_bool( $this->settings->get( 'test_mode' ) ) ? 'playground' : 'production' );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the Klarna client ID used for the Sign in with Klarna button.
 		 *
 		 * @param string $client_id The Klarna client ID.
 		 */
 		$client_id = apply_filters( 'siwk_client_id', $this->settings->get( 'client_id' ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		$market      = esc_attr( $market );
 		$environment = esc_attr( $environment );

@@ -14,10 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * KP_Assets class.
  */
 class KP_Assets {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 
 	const KP_SCRIPT_HANDLE    = 'klarnapayments';
 	const KP_WEBSDK_HANDLE_V1 = 'klarna_websdk_v1';
@@ -78,6 +80,7 @@ class KP_Assets {
 		if ( self::KP_SCRIPT_HANDLE === $handle ) {
 			$settings    = get_option( 'woocommerce_klarna_payments_settings', array() );
 			$environment = isset( $settings['testmode'] ) && 'yes' === $settings['testmode'] ? 'playground' : 'production';
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the data-client-id attribute value injected into the Klarna Web SDK v1 (api.js) script tag.
 			 *
@@ -85,10 +88,12 @@ class KP_Assets {
 			 * @param string $client_id The Klarna client ID, for example 'klarna_live_client_xxx'.
 			 */
 			$data_client_id = esc_attr( apply_filters( 'kp_websdk_data_client_id', kp_get_client_id() ) );
-			$tag            = str_replace( ' src', ' async src', $tag );
-			$tag            = str_replace( '></script>', " data-environment={$environment} data-client-id='{$data_client_id}'></script>", $tag );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			$tag = str_replace( ' src', ' async src', $tag );
+			$tag = str_replace( '></script>', " data-environment={$environment} data-client-id='{$data_client_id}'></script>", $tag );
 			return $tag;
 		} elseif ( self::KP_WEBSDK_HANDLE_V2 === $handle ) {
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the HTML attributes added to the Klarna Web SDK v2 (klarna.mjs) script module tag.
 			 *
@@ -103,6 +108,7 @@ class KP_Assets {
 					'defer' => null,
 				)
 			);
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			// Add any additional attributes.
 			if ( ! empty( $attributes ) ) {
 				foreach ( $attributes as $key => $value ) {
@@ -118,6 +124,7 @@ class KP_Assets {
 
 			return $tag;
 		} elseif ( self::KP_WEBSDK_HANDLE_V1 === $handle ) {
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the HTML attributes added to the Klarna Web SDK v1 (klarna_websdk_v1) script tag.
 			 *
@@ -132,6 +139,7 @@ class KP_Assets {
 					'defer' => null,
 				)
 			);
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			// Add any additional attributes.
 			if ( ! empty( $attributes ) ) {
 				foreach ( $attributes as $key => $value ) {
@@ -259,6 +267,7 @@ class KP_Assets {
 			'testmode'                => $settings['testmode'] ?? 'no',
 			'debug'                   => defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG,
 			'customer_type'           => $customer_type,
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters whether to strip spaces from the postcode sent to Klarna.
 			 *
@@ -266,6 +275,7 @@ class KP_Assets {
 			 * @param bool $strip Whether to remove postcode spaces. Default false.
 			 */
 			'remove_postcode_spaces'  => ( apply_filters( 'wc_kp_remove_postcode_spaces', false ) ) ? 'yes' : 'no',
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			'client_token'            => KP_WC()->session->get_klarna_client_token(),
 			'order_pay_page'          => $pay_for_order,
 			'pay_for_order'           => $pay_for_order,
@@ -284,6 +294,7 @@ class KP_Assets {
 			),
 		);
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the JavaScript parameters object localized to the Klarna Payments checkout script.
 		 *
@@ -293,6 +304,7 @@ class KP_Assets {
 		 * @param array $params Associative array of parameters, including AJAX URLs, nonces, cart total, testmode flag, customer type, client token, and i18n strings.
 		 */
 		return apply_filters( 'wc_kp_checkout_params', $klarna_payments_params );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -343,6 +355,7 @@ class KP_Assets {
 	 * @return void
 	 */
 	public function enqueue_express_button() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether the Klarna Express Checkout (Express Button) feature is enabled.
 		 *
@@ -352,6 +365,7 @@ class KP_Assets {
 		 * @param bool $enabled Whether the express button is enabled. Default false.
 		 */
 		$express_button_enabled = apply_filters( 'kp_enable_express_button', false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( ! $express_button_enabled ) {
 			return;
@@ -378,6 +392,7 @@ class KP_Assets {
 	 * @return void
 	 */
 	public function express_button_placement() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether the Klarna Express Checkout (Express Button) feature is enabled.
 		 *
@@ -387,6 +402,7 @@ class KP_Assets {
 		 * @param bool $enabled Whether the express button is enabled. Default false.
 		 */
 		$express_button_enabled = apply_filters( 'kp_enable_express_button', false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( ! $express_button_enabled ) {
 			return;
@@ -406,6 +422,7 @@ class KP_Assets {
 		}
 
 		$country_code = strtoupper( $purchase_country );
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the locale passed to the data-locale attribute of the Klarna Express Button web component.
 		 *
@@ -413,6 +430,7 @@ class KP_Assets {
 		 * @param string $locale The locale string, for example 'en-US'.
 		 */
 		$locale = apply_filters( 'kp_express_button_locale', kp_get_locale() );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$locale = esc_attr( $locale );
 
 		$supported_countries = array(
@@ -528,6 +546,7 @@ class KP_Assets {
 	 * @return void
 	 */
 	private function enqueue_express_button_scripts() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether the Klarna Express Checkout (Express Button) feature is enabled.
 		 *
@@ -537,6 +556,7 @@ class KP_Assets {
 		 * @param bool $enabled Whether the express button is enabled. Default false.
 		 */
 		$express_button_enabled = apply_filters( 'kp_enable_express_button', false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( ! $express_button_enabled ) {
 			return;
@@ -568,6 +588,7 @@ class KP_Assets {
 	 * @return void
 	 */
 	private function enqueue_express_button_styles() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether the Klarna Express Checkout (Express Button) feature is enabled.
 		 *
@@ -577,6 +598,7 @@ class KP_Assets {
 		 * @param bool $enabled Whether the express button is enabled. Default false.
 		 */
 		$express_button_enabled = apply_filters( 'kp_enable_express_button', false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( ! $express_button_enabled ) {
 			return;

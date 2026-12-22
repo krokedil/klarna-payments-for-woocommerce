@@ -222,12 +222,14 @@ class Notifications extends Controller {
 
 		$key = self::get_notification_transient( $notification_id );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters how long a handled Klarna notification is remembered, and therefore how long a repeat of it is ignored.
 		 *
 		 * @param int $replay_window The time to remember a notification, in seconds. Default two days.
 		 */
 		$replay_window = apply_filters( 'kec_notification_replay_window', \DAY_IN_SECONDS * 2 );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		/*
 		 * Atomically claim duplicate notifications when using a persistent object cache; otherwise the transient decides.

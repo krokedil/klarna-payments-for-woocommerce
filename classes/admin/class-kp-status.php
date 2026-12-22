@@ -11,12 +11,14 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Adds the configured Klarna markets to the WooCommerce system status report.
  *
  * The request log and the plugin settings are rendered by the support package's SystemReport.
  */
 class KP_Status {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Class constructor.
 	 */
@@ -44,4 +46,4 @@ class KP_Status {
 		delete_option( 'krokedil_debuglog_kp' );
 	}
 }
-$kp_status = new KP_Status();
+new KP_Status();

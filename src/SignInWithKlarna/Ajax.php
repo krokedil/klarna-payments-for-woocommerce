@@ -144,6 +144,7 @@ class Ajax {
 		// phpcs:ignore -- Nonce is checked by calling function.
 		$url  = sanitize_url( wc_get_var( $_POST['url'], '' ) );
 		$page = strpos( wc_get_cart_url(), $url ) !== false ? 'cart' : 'shop';
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the URL the customer is redirected to after signing in with Klarna.
 		 *
@@ -151,6 +152,7 @@ class Ajax {
 		 * @param string $page         The page context, either 'cart' or 'shop'.
 		 */
 		$redirect_url = apply_filters( 'siwk_redirect_url', get_permalink( wc_get_page_id( $page ) ), $page );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		wp_send_json_success(
 			array(
 				'user_id'  => $user_id,

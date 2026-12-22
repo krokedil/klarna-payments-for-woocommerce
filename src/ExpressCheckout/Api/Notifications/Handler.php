@@ -44,12 +44,14 @@ abstract class Handler {
 	 */
 	public function get_acquiring_partner_integration() {
 		$ap_key = PluginFeatures::get_acquiring_partner_key();
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the list of acquiring partner integrations available to handle Klarna Express Checkout notifications.
 		 *
 		 * @param AcquiringPartnerIntegration[] $integrations The registered acquiring partner integrations. Default empty array.
 		 */
 		$integrations = apply_filters( 'kec_acquiring_partner_integrations', array() );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		foreach ( $integrations as $integration ) {
 			if ( $integration->get_key() === $ap_key ) {

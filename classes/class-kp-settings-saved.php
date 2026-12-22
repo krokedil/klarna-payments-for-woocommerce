@@ -10,10 +10,12 @@ defined( 'ABSPATH' ) || exit;
 use Krokedil\Klarna\Features;
 use Krokedil\Klarna\PluginFeatures;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Class for checking settings on save.
  */
 class KP_Settings_Saved {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	const PROD = 'Production';
 	const TEST = 'Test';
 

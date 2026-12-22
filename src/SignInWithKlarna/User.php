@@ -86,12 +86,14 @@ class User {
 		wp_set_current_user( $user_id ); // phpcs:ignore Generic.PHP.ForbiddenFunctions.Discouraged -- Logs in the user Klarna verified through the signed id_token.
 
 		// Set Klarna as the selected payment method (if available).
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to set Klarna as the chosen payment method after signing in with Klarna.
 		 *
 		 * @param bool $set_gateway Whether to set the highest-ordered Klarna gateway (Klarna Checkout or Klarna Payments) as the chosen payment method. Default false.
 		 */
 		if ( apply_filters( 'siwk_set_gateway_to_klarna', $set_gateway ) ) {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			$gateways = WC()->payment_gateways->get_available_payment_gateways();
 			foreach ( $gateways as $gateway ) {
 				if ( in_array( $gateway->id, array( 'kco', 'klarna_payments' ), true ) ) {
@@ -199,6 +201,7 @@ class User {
 		$userdata['ID']         = $user->ID;
 		$userdata['meta_input'] = $address_meta;
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers after Klarna user data has been merged into an existing WooCommerce user.
 		 *
@@ -206,6 +209,7 @@ class User {
 		 * @param array $userdata The user data from Klarna used to update the user.
 		 */
 		do_action( 'siwk_merge_with_existing_user', $user_id, $userdata );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		return $user_id;
 	}
 
@@ -221,7 +225,9 @@ class User {
 			return new WP_Error( 'register_new_user', 'could not create user' );
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
 		do_action( 'woocommerce_created_customer', $user_id, $userdata, false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		return $user_id;
 	}
 
@@ -293,11 +299,13 @@ class User {
 			}
 		);
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the user data extracted from the Klarna ID token before it is used to create or update a WooCommerce user.
 		 *
 		 * @param array $userdata The user data, including login, email and billing/shipping meta.
 		 */
 		return apply_filters( 'siwk_userdata', $userdata );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 }

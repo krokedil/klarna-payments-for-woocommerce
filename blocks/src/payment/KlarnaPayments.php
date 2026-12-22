@@ -86,6 +86,7 @@ class KlarnaPayments extends AbstractPaymentMethodType {
 			'title'            => 'Klarna',
 			'description'      => $this->get_setting( 'description' ),
 			'iconurl'          =>
+				// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 				/**
 				 * Filters the Klarna logo URL shown for the payment method in the block checkout.
 				 *
@@ -93,6 +94,7 @@ class KlarnaPayments extends AbstractPaymentMethodType {
 				 * @param string $logo_url The URL of the Klarna logo.
 				 */
 				apply_filters( 'kp_blocks_logo', WC_KLARNA_PAYMENTS_PLUGIN_URL . '/assets/img/klarna-logo.svg' ),
+				// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			'orderbuttonlabel' => WC_Klarna_Payments::get_pay_button_label(),
 			'features'         => $features,
 		);

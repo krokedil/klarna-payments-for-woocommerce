@@ -151,6 +151,7 @@ class RequestPostRefund extends RequestPost {
 					if ( is_object( $product ) && method_exists( $product, 'is_downloadable' ) ) {
 							$type = $product->is_downloadable() || $product->is_virtual() ? 'digital' : 'physical';
 					} else {
+							// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 							/**
 							 * Filters the product type used for a refund order line when the product no longer exists in WooCommerce.
 							 *
@@ -159,6 +160,7 @@ class RequestPostRefund extends RequestPost {
 							 * @param \WC_Order_Item_Product $item The WooCommerce order item being refunded.
 							 */
 							$type = apply_filters( 'kom_line_item_product_type', 'physical', $item );
+							// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 					}
 
 					$reference           = $this->get_refund_item_reference( $item );
@@ -278,6 +280,7 @@ class RequestPostRefund extends RequestPost {
 			}
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the refund order lines sent to Klarna when refunding an order.
 		 *
@@ -286,6 +289,7 @@ class RequestPostRefund extends RequestPost {
 		 * @param int   $order_id The WooCommerce order ID.
 		 */
 		return apply_filters( 'kom_refund_order_args', $data, $this->order_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

@@ -429,6 +429,7 @@ class ApiCredentialsUtility {
 			return new \WP_Error( 'kp_missing_credentials', "No credentials found for {$country_code}." );
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the Klarna API credentials resolved for a market and currency.
 		 *
@@ -440,6 +441,7 @@ class ApiCredentialsUtility {
 		 * @param string $currency The purchase currency the credentials were resolved for.
 		 */
 		return apply_filters( 'kp_resolved_credentials', $credentials, $market, $currency );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

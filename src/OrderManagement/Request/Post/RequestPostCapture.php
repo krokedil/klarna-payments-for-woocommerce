@@ -73,6 +73,7 @@ class RequestPostCapture extends RequestPost {
 			}
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the request body sent to Klarna when capturing an order.
 		 *
@@ -81,6 +82,7 @@ class RequestPostCapture extends RequestPost {
 		 * @param int   $order_id The WooCommerce order ID.
 		 */
 		$data = apply_filters( 'kom_order_capture_args', $data, $this->order_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		// Read back after the filter, so the order note quotes what Klarna was actually sent.
 		$this->captured_amount = isset( $data['captured_amount'] ) && is_numeric( $data['captured_amount'] ) ? (int) round( (float) $data['captured_amount'] ) : null;

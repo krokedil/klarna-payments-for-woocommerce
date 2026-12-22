@@ -195,6 +195,7 @@ abstract class Request {
 	 * @return string
 	 */
 	protected function get_user_agent() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		return apply_filters(
 			'http_headers_useragent',
 			'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' )
@@ -204,6 +205,7 @@ abstract class Request {
 			. ' - Krokedil',
 			$this->get_request_url()
 		);
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -322,6 +324,7 @@ abstract class Request {
 			'user-agent' => $this->get_user_agent(),
 			'method'     => $this->method,
 			'timeout'    =>
+				// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 				/**
 				 * Filters the timeout, in seconds, for Klarna order management API requests.
 				 *
@@ -329,6 +332,7 @@ abstract class Request {
 				 * @param int $timeout The request timeout in seconds. Default 10.
 				 */
 				apply_filters( 'kom_request_timeout', 10 ),
+				// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		);
 		$body = $this->get_body();
 		if ( ! empty( $body ) ) {

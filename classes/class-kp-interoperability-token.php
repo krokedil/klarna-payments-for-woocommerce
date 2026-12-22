@@ -9,10 +9,12 @@ defined( 'ABSPATH' ) || exit;
 
 use Krokedil\Klarna\PluginFeatures;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Class for managing the Klarna Interoperability token.
  */
 class KP_Interoperability_Token {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Class constructor.
 	 *

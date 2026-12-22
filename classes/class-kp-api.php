@@ -7,12 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * KP_Api class.
  *
  * Class that has methods for the Klarna payments communication.
  */
 class KP_Api {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Create session request.
 	 *
@@ -110,6 +112,7 @@ class KP_Api {
 		);
 		$response = $request->request();
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers after the place order request has been sent to Klarna.
 		 *
@@ -119,6 +122,7 @@ class KP_Api {
 		 * @param string         $auth_token The Klarna auth token for the session.
 		 */
 		do_action( 'kp_after_place_order', $response, $order_id, $auth_token );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		return self::check_for_api_error( $response );
 	}
 

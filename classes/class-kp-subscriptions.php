@@ -11,10 +11,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Class for handling subscriptions.
  */
 class KP_Subscription {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 
 	public const GATEWAY_ID      = 'klarna_payments';
 	public const RECURRING_TOKEN = '_' . self::GATEWAY_ID . '_recurring_token';

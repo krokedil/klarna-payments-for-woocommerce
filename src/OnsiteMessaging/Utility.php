@@ -69,7 +69,9 @@ class Utility {
 					// WOO-DISCOUNT-RULES: Check if the filter for retrieving the discounted price exists. Note: by default, quantity is 1.
 					// See: https://gist.github.com/AshlinRejo/c37a155a42c0e30beafbbad183f0c4e8.
 					if ( has_filter( 'advanced_woo_discount_rules_get_product_discount_price_from_custom_price' ) ) {
-						$maybe_price     = apply_filters( 'advanced_woo_discount_rules_get_product_discount_price_from_custom_price', $purchase_amount, $product, 1, $purchase_amount, 'discounted_price', true );
+						// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party hook (Discount Rules for WooCommerce).
+						$maybe_price = apply_filters( 'advanced_woo_discount_rules_get_product_discount_price_from_custom_price', $purchase_amount, $product, 1, $purchase_amount, 'discounted_price', true );
+						// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 						$purchase_amount = false !== $maybe_price ? $maybe_price : $purchase_amount;
 					}
 
@@ -86,6 +88,7 @@ class Utility {
 		}
 
 		// Allow the merchant to hide the placement based on the purchase amount.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to hide the Klarna on-site messaging placement.
 		 *
@@ -93,6 +96,7 @@ class Utility {
 		 * @param int  $purchase_amount The purchase amount, in minor units, used for the placement.
 		 */
 		if ( apply_filters( 'kosm_hide_placement', false, $purchase_amount ) ) {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			return;
 		}
 
@@ -295,12 +299,14 @@ class Utility {
 			default:
 				$locale = false;
 		}
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the locale (IETF BCP 47 language and region tag) used for the on-site messaging placement.
 		 *
 		 * @param string|false $locale The resolved locale, or false when no locale could be determined for the currency.
 		 */
 		return apply_filters( 'kosm_locale', $locale );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -314,19 +320,23 @@ class Utility {
 	 */
 	public static function get_locale_from_eur( $country_code, $locale ) {
 		// The merchant can set a fixed locale for EUR if no country code could be identified.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the default locale used for the EUR currency when no country code can be identified.
 		 *
 		 * @param string $default_locale The default EUR locale. Default 'en-DE'.
 		 */
 		$default_locale = apply_filters( 'kosm_default_euro_locale', 'en-DE' );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		// However, if they want to enforce is regardless of country code, they must use this filter.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to always use the default EUR locale regardless of the customer's country code.
 		 *
 		 * @param bool $force Whether to force the default EUR locale. Default false.
 		 */
 		if ( apply_filters( 'kosm_force_euro_locale', false ) ) {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			return $default_locale;
 		}
 

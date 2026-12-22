@@ -129,6 +129,7 @@ class Settings {
 			// Needed to create the customer account, so they are kept out of the filter and cannot be removed.
 			$required = array( 'openid', 'offline_access', 'customer:login', 'profile:name', 'profile:email', 'profile:phone', 'profile:billing_address' );
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the additional OAuth scopes requested with Sign in with Klarna.
 			 *
@@ -141,11 +142,13 @@ class Settings {
 			 * @param string $scope The space-separated list of additional scopes selected under "Request Additional Customer Data", or an empty string.
 			 */
 			$scope = apply_filters( 'siwk_scope', implode( ' ', array_keys( array_filter( $this->scope ) ) ) );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			$scope = preg_split( '/\s+/', (string) $scope, -1, PREG_SPLIT_NO_EMPTY );
 
 			return implode( ' ', array_unique( array_merge( $required, $scope ) ) );
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the value of a Sign in with Klarna setting.
 		 *
@@ -154,6 +157,7 @@ class Settings {
 		 * @param string|int $value The setting value.
 		 */
 		return apply_filters( "siwk_{$setting}", $this->{$setting} );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -356,12 +360,14 @@ class Settings {
 		$this->market         = kp_get_klarna_country();
 		$this->client_id      = kp_get_client_id( $this->market );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the locale used for Sign in with Klarna.
 		 *
 		 * @param string $locale The locale, formatted with a hyphen, for example 'en-US'.
 		 */
 		$this->locale = apply_filters( 'siwk_locale', str_replace( '_', '-', get_locale() ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		// The additional scopes the merchant can opt into. The array keys match the name of the scopes they define.
 		$this->scope = array(
