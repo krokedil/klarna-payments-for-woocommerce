@@ -28,11 +28,6 @@ class PendingOrdersTest extends IntegrationTestCase {
 
 		add_filter( 'pre_wp_mail', [ $this, 'recordMail' ], 10, 2 );
 		add_filter( 'status_header', [ $this, 'recordStatus' ], 10, 2 );
-
-		// The legacy post datastore warns about the lookup's meta_query, which WPTestCase fails on. HPOS does not.
-		if ( ! kp_is_hpos_enabled() ) {
-			$this->setExpectedIncorrectUsage( 'WC_Order_Data_Store_CPT::query' );
-		}
 	}
 
 	/**

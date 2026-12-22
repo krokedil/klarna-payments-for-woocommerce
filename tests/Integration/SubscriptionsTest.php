@@ -152,11 +152,6 @@ class SubscriptionsTest extends IntegrationTestCase {
 	 * @dataProvider provide_review_verdicts
 	 */
 	public function test_a_renewal_held_for_review_is_resolved_by_klarnas_verdict( string $verdict, string $renewal_status, bool $paid ): void {
-		// The legacy post datastore warns about the listener's meta_query, which WPTestCase fails on. HPOS does not.
-		if ( ! kp_is_hpos_enabled() ) {
-			$this->setExpectedIncorrectUsage( 'WC_Order_Data_Store_CPT::query' );
-		}
-
 		// A rejection mails the store admin.
 		add_filter( 'pre_wp_mail', '__return_true' );
 
