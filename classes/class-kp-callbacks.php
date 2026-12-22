@@ -178,10 +178,23 @@ class KP_Callbacks {
 			return;
 		}
 
-		// For free or trial subscriptions, authorization can be safely ignored as we do not need to act upon it
-		// since no Klarna order is associated with the purchase, only a Klarna customer token.
+		// A free or trial subscription has no Klarna order to place, only a customer token. Every renewal is charged
+		// with that token, so the order is only completed once it exists: create_customer_token() completes it then.
 		if ( KP_Subscription::order_has_subscription( $order ) && 0.0 === floatval( $order->get_total() ) ) {
-			$order->payment_complete();
+			$recurring_token = KP_WC()->subscription->create_customer_token( $order, $auth_token );
+
+			// Any other outcome is the FREE_TRIAL code, returned once the token is saved and the order completed.
+			if ( is_wp_error( $recurring_token ) && 'TOKEN_FAILED' === $recurring_token->get_error_code() ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: [merchant-facing]. %s: Error message. */
+						__( 'Failed to create a recurring token during the authorization callback, so the order was not completed. Reason: %s', 'klarna-payments-for-woocommerce' ),
+						$recurring_token->get_error_message()
+					)
+				);
+				self::log_authorization( sprintf( 'Order %s was not completed: no recurring token could be created for its free or trial subscription.', $order->get_id() ) );
+			}
+
 			return;
 		}
 

@@ -59,6 +59,52 @@ class CallbacksTest extends IntegrationTestCase {
 		];
 	}
 
+	/**
+	 * A free or trial subscription has no Klarna order to place. Its order is
+	 * only completed once Klarna has issued the token that every renewal is charged
+	 * with.
+	 *
+	 * @dataProvider provide_free_trial_tokens
+	 */
+	public function test_a_free_trial_is_completed_only_with_a_recurring_token( bool $token_created, string $status, string $token ): void {
+		$order = $this->haveOrderAwaitingAuthorization( 'sess-1', '0.00' );
+		$this->haveSubscriptionFor( $order );
+
+		// KP_WC()->subscription is null in this suite, where WooCommerce Subscriptions is faked.
+		KP_WC()->subscription = new \KP_Subscription();
+
+		if ( $token_created ) {
+			$this->willCreateCustomerToken( 'customer-token-1', 'auth-token-1' );
+		} else {
+			$this->willRejectWith( '/customer-token', 'The authorization has expired' );
+		}
+
+		try {
+			( new \KP_Callbacks() )->kp_wc_authorization( $this->callbackData() );
+		} finally {
+			KP_WC()->subscription = null;
+		}
+
+		$saved = $this->reload( $order );
+
+		$this->assertSame( $status, $saved->get_status() );
+		$this->assertSame( $token_created, null !== $saved->get_date_paid(), 'Only a created token completes the order.' );
+		$this->assertSame( $token, (string) $saved->get_meta( \KP_Subscription::RECURRING_TOKEN, true ) );
+		$this->assertKlarnaRequestCount( 0, '/authorizations/auth-token-1/order', 'A free trial has no Klarna order to place.' );
+
+		if ( ! $token_created ) {
+			$this->assertOrderHasNote( $order, 'Failed to create a recurring token during the authorization callback, so the order was not completed.' );
+		}
+	}
+
+	/** @return array<string, array{0: bool, 1: string, 2: string}> */
+	public function provide_free_trial_tokens(): array {
+		return [
+			'token created'       => [ true, 'processing', 'customer-token-1' ],
+			'token creation fails' => [ false, 'pending', '' ],
+		];
+	}
+
 	public function test_a_failed_place_order_call_is_noted_on_the_order(): void {
 		$order = $this->haveOrderAwaitingAuthorization();
 
@@ -299,10 +345,10 @@ class CallbacksTest extends IntegrationTestCase {
 		);
 	}
 
-	private function haveOrderAwaitingAuthorization( string $session_id = 'sess-1' ): \WC_Order {
+	private function haveOrderAwaitingAuthorization( string $session_id = 'sess-1', string $price = '100.00' ): \WC_Order {
 		$order = $this->haveOrder(
 			[
-				'items'   => [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ) ],
+				'items'   => [ $this->haveSimpleProduct( [ 'price' => $price ] ) ],
 				'billing' => $this->swedishAddress(),
 			]
 		);
