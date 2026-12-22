@@ -95,6 +95,7 @@ trait CanBuildCartsAndOrders {
 
 		WC()->cart->empty_cart();
 		WC()->session->set( 'chosen_shipping_methods', [] );
+		$this->haveSessionCookie( false );
 
 		$this->resetShippingCaches();
 	}
@@ -121,7 +122,15 @@ trait CanBuildCartsAndOrders {
 			WC()->cart->add_to_cart( $product->get_id(), $quantity );
 		}
 
+		// WooCommerce sets the session cookie on add to cart, but not once headers are sent, as they always are in CLI.
+		$this->haveSessionCookie( true );
+
 		$this->recalculateCart();
+	}
+
+	/** Sets whether the shopper's browser holds a cookie for their session. */
+	protected function haveSessionCookie( bool $has_cookie ): void {
+		\Closure::bind( static fn() => WC()->session->_has_cookie = $has_cookie, null, \WC_Session_Handler::class )();
 	}
 
 	/** Registers a cart fee. */

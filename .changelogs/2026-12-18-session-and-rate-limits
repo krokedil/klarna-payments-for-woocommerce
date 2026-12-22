@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+Klarna Express Checkout now only creates a pending order for a shopper with an active session and items in the cart, and the limit on messages logged from the checkout page can no longer be avoided by changing request headers.

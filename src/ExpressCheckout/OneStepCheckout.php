@@ -718,6 +718,10 @@ class OneStepCheckout {
 	 * @return \WC_Order|false
 	 */
 	public static function create_order( $payment_request_id ) {
+		if ( ! self::has_shopping_session() ) {
+			return false;
+		}
+
 		$order = self::update_or_create_wc_order( $payment_request_id );
 
 		if ( ! $order || is_wp_error( $order ) ) {
@@ -727,6 +731,22 @@ class OneStepCheckout {
 		WC()->session->set( 'kec_one_step_order_id', $order->get_id() );
 
 		return $order;
+	}
+
+	/**
+	 * Whether the request belongs to a shopper with a session and something in the cart.
+	 *
+	 * A request without a session cookie gets a new session, and with it a new order, every time.
+	 *
+	 * @return bool
+	 */
+	public static function has_shopping_session() {
+		$session = WC()->session;
+
+		// has_session() is not part of WC_Session, so a custom session handler without it is not held to it.
+		$has_session = ! method_exists( $session, 'has_session' ) || $session->has_session();
+
+		return $has_session && ! WC()->cart->is_empty();
 	}
 
 	/**

@@ -411,6 +411,11 @@ class AJAX {
 			self::send_one_step_error( 'shipping address change', 'No shipping address was posted', array( 'payment_request_id' => (string) $payment_request_id ) );
 		}
 
+		// The order is built from the cart, so there is nothing to build without a session and a cart.
+		if ( ! OneStepCheckout::has_shopping_session() ) {
+			self::send_one_step_error( 'shipping address change', 'No active session or the cart is empty', array( 'payment_request_id' => (string) $payment_request_id ) );
+		}
+
 		wp_send_json_success( OneStepCheckout::get_shipping_address_change_body( $shipping_address, $payment_request_id ) );
 	}
 

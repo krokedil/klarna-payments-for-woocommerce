@@ -57,6 +57,27 @@ class KecOneStepCheckoutTest extends IntegrationTestCase {
 		$this->assertSame( [ 'with-sku', (string) $without_sku->get_id() ], $references, 'An empty lineItemReference leaves the Klarna order line without a reference, while KP falls back to the product ID.' );
 	}
 
+	public function test_no_order_is_created_for_an_empty_cart(): void {
+		$orders_before = count( wc_get_orders( [ 'limit' => -1, 'return' => 'ids' ] ) );
+
+		$this->assertFalse( OneStepCheckout::create_order( 'payment-request-id' ) );
+		$this->assertSame( $orders_before, count( wc_get_orders( [ 'limit' => -1, 'return' => 'ids' ] ) ) );
+	}
+
+	/** A request without a session cookie is handed a new session, and would get a new order, every time. */
+	public function test_no_order_is_created_without_a_session(): void {
+		$this->haveCartWith( [ $this->haveSimpleProduct() ] );
+		$this->haveSessionCookie( false );
+
+		$this->assertFalse( OneStepCheckout::create_order( 'payment-request-id' ) );
+	}
+
+	public function test_an_order_is_created_for_a_session_with_a_cart(): void {
+		$this->haveCartWith( [ $this->haveSimpleProduct() ] );
+
+		$this->assertInstanceOf( \WC_Order::class, OneStepCheckout::create_order( 'payment-request-id' ) );
+	}
+
 	/** Builds the order the way Klarna's shipping address callback does, and returns the chosen rate. */
 	private function haveOneStepOrder(): string {
 		$this->haveCartWith( [ [ $this->haveSimpleProduct( [ 'price' => '100.00' ] ), 2 ] ] );
