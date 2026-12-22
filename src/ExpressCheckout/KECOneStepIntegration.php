@@ -63,6 +63,7 @@ class KECOneStepIntegration implements Interfaces\AcquiringPartnerIntegration {
 			KP_WC()->logger()->error( "[KEC One Step] Error placing order for Order ID {$order->get_id()}: {$error_message}" );
 			$order->update_status( 'on-hold', 'Klarna payment failed or was not completed during One Step Checkout.' );
 			kp_save_order_meta_data( $order, $response );
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Triggers when a One Step Checkout payment could not be completed and the order is left pending review.
 			 *
@@ -71,7 +72,9 @@ class KECOneStepIntegration implements Interfaces\AcquiringPartnerIntegration {
 			 * @param array $response The place order response from Klarna.
 			 */
 			do_action( 'wc_klarna_payments_pending', $order->get_id(), $response );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Triggers when a One Step Checkout payment is left pending review. Fires alongside klarna_payments_pending.
 			 *
@@ -80,6 +83,7 @@ class KECOneStepIntegration implements Interfaces\AcquiringPartnerIntegration {
 			 * @param array $response The place order response from Klarna.
 			 */
 			do_action( 'wc_klarna_pending', $order->get_id(), $response );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		}
 	}
 
@@ -168,6 +172,7 @@ class KECOneStepIntegration implements Interfaces\AcquiringPartnerIntegration {
 		/* translators: [merchant-facing]. */
 		$order->update_status( 'cancelled', __( 'Order cancelled due to expired payment request.', 'klarna-payments-for-woocommerce' ) );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers when a Klarna Express Checkout order is cancelled due to an expired payment request.
 		 *
@@ -179,5 +184,6 @@ class KECOneStepIntegration implements Interfaces\AcquiringPartnerIntegration {
 		 * @param array     $payload The payload data from Klarna.
 		 */
 		do_action( 'kec_cancel_order', $order, $interoperability_token, $interoperability_data, $state, $payload );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 }

@@ -14,10 +14,12 @@ use KrokedilKlarnaPaymentsDeps\Krokedil\SettingsPage\SettingsPage;
 use KrokedilKlarnaPaymentsDeps\Krokedil\SettingsPage\SetupChecks\Checks as SetupChecks;
 use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * KP_Settings_Page.
  */
 class KP_Settings_Page {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Instance of the settings page class from the Krokedil/SettingsPage package.
 	 *

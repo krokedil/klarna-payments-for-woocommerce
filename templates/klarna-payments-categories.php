@@ -18,10 +18,11 @@ if ( kp_is_order_pay_page() ) {
 $klarna_payment_categories = KP_WC()->session->get_klarna_payment_method_categories();
 
 if ( is_array( $klarna_payment_categories ) ) {
-	$available_gateways = WC()->payment_gateways()->get_available_payment_gateways();
-	$kp                 = $available_gateways['klarna_payments'];
-	$chosen_gateway     = $available_gateways[ array_key_first( $available_gateways ) ];
+	$klarna_available_gateways = WC()->payment_gateways()->get_available_payment_gateways();
+	$klarna_gateway            = $klarna_available_gateways['klarna_payments'];
+	$klarna_chosen_gateway     = $klarna_available_gateways[ array_key_first( $klarna_available_gateways ) ];
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Filters the Klarna payment categories available to display in the checkout.
 	 *
@@ -29,6 +30,7 @@ if ( is_array( $klarna_payment_categories ) ) {
 	 * @param array $klarna_payment_categories The available Klarna payment method categories.
 	 */
 	$klarna_payment_categories = apply_filters( 'wc_klarna_payments_available_payment_categories', $klarna_payment_categories );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 	foreach ( $klarna_payment_categories as $klarna_payment_category ) {
 		if ( ! is_array( $klarna_payment_category ) ) {
@@ -37,22 +39,22 @@ if ( is_array( $klarna_payment_categories ) ) {
 		$klarna_payment_category_id   = 'klarna_payments_' . $klarna_payment_category['identifier'];
 		$klarna_payment_category_name = $klarna_payment_category['name'];
 		$klarna_payment_category_icon = $klarna_payment_category['asset_urls']['standard'] ?? null;
-		$kp                           = $available_gateways['klarna_payments'];
-		$kp->id                       = $klarna_payment_category_id;
-		$kp->title                    = $klarna_payment_category_name;
-		$kp->icon                     = $klarna_payment_category_icon;
+		$klarna_gateway               = $klarna_available_gateways['klarna_payments'];
+		$klarna_gateway->id           = $klarna_payment_category_id;
+		$klarna_gateway->title        = $klarna_payment_category_name;
+		$klarna_gateway->icon         = $klarna_payment_category_icon;
 
 		// Make sure the first KP payment categories is selected, if KP is the chosen gateway.
-		if ( false !== strpos( $chosen_gateway->id, 'klarna_payments' ) || $kp->chosen ) {
-			$kp->chosen = false;
+		if ( false !== strpos( $klarna_chosen_gateway->id, 'klarna_payments' ) || $klarna_gateway->chosen ) {
+			$klarna_gateway->chosen = false;
 			if ( $klarna_payment_category_name === $klarna_payment_categories[ array_key_first( $klarna_payment_categories ) ]['name'] ) {
-				$kp->chosen = true;
+				$klarna_gateway->chosen = true;
 			}
 		}
 
 		// For "Linear Checkout for WooCommerce by Cartimize" to work, we cannot output any HTML.
 		if ( did_action( 'cartimize_get_payment_methods_html' ) === 0 ) {
-			wc_get_template( 'checkout/payment-method.php', array( 'gateway' => $kp ) );
+			wc_get_template( 'checkout/payment-method.php', array( 'gateway' => $klarna_gateway ) );
 		}
 	}
 }

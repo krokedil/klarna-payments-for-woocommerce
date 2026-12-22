@@ -191,6 +191,7 @@ class MetaBox extends OrderMetabox {
 		self::output_info(
 			/* translators: [merchant-facing]. */
 			__( 'Klarna Environment', 'klarna-payments-for-woocommerce' ),
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the Klarna environment shown in the order metabox.
 			 *
@@ -198,11 +199,13 @@ class MetaBox extends OrderMetabox {
 			 * @param string $environment The Klarna environment, either 'test' or 'live'.
 			 */
 			apply_filters( 'kom_meta_environment', $environment )
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		);
 
 		self::output_info(
 			/* translators: [merchant-facing]. */
 			__( 'Klarna order status', 'klarna-payments-for-woocommerce' ),
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the Klarna order status shown in the order metabox.
 			 *
@@ -210,11 +213,13 @@ class MetaBox extends OrderMetabox {
 			 * @param string $klarna_status The status of the Klarna order.
 			 */
 			apply_filters( 'kom_meta_order_status', $klarna_status )
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		);
 
 		self::output_info(
 			/* translators: [merchant-facing]. */
 			__( 'Initial Payment method', 'klarna-payments-for-woocommerce' ),
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the initial payment method description shown in the order metabox.
 			 *
@@ -222,6 +227,7 @@ class MetaBox extends OrderMetabox {
 			 * @param string $method_description The Klarna initial payment method description.
 			 */
 			apply_filters( 'kom_meta_payment_method', $method_description )
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		);
 
 		if ( ! empty( $session_id ) ) {
@@ -291,6 +297,7 @@ class MetaBox extends OrderMetabox {
 		$actions['any']     = ( $actions['capture'] || $actions['cancel'] || $actions['sync'] );
 
 		ob_start();
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers inside the order actions dropdown, allowing additional action options to be rendered.
 		 *
@@ -300,6 +307,7 @@ class MetaBox extends OrderMetabox {
 		 * @param array  $actions The available order management actions and their enabled state.
 		 */
 		do_action( 'kom_meta_action_options', $order_id, $klarna_order, $actions );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$options = ob_get_clean();
 
 		ob_start();
@@ -316,6 +324,7 @@ class MetaBox extends OrderMetabox {
 					<span class="woocommerce-help-tip" data-tip="
 					<?php
 					ob_start();
+					// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 					/**
 					 * Triggers inside the order action help tip, allowing tooltip text for custom actions to be output.
 					 *
@@ -325,12 +334,14 @@ class MetaBox extends OrderMetabox {
 					 * @param array  $actions The available order management actions and their enabled state.
 					 */
 					do_action( 'kom_meta_action_tips', $order_id, $klarna_order, $actions );
+					// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 					echo esc_attr( ob_get_clean() );
 					?>
 					"></span>
 				</li>
 			<?php else : ?>
 				<?php
+				// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 				/**
 				 * Triggers when no order management actions are available, allowing custom markup to be rendered.
 				 *
@@ -340,6 +351,7 @@ class MetaBox extends OrderMetabox {
 				 * @param array  $actions The available order management actions and their enabled state.
 				 */
 				do_action( 'kom_meta_no_actions', $order_id, $klarna_order, $actions );
+				// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 				?>
 			<?php endif; ?>
 		</ul>
@@ -698,6 +710,7 @@ class MetaBox extends OrderMetabox {
 	 * @return array An array of matching orders.
 	 */
 	public static function get_matching_reference_orders( $transaction_id, $current_order_id, $order_date ) {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to skip looking up and displaying orders that share the same Klarna transaction ID.
 		 *
@@ -705,6 +718,7 @@ class MetaBox extends OrderMetabox {
 		 * @param bool $skip Whether to skip the matching reference orders lookup. Default false.
 		 */
 		if ( apply_filters( 'kom_skip_matching_reference_orders', false ) ) {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			return array();
 		}
 

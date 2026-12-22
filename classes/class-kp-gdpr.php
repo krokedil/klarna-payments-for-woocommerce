@@ -8,6 +8,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Compliance with European Union's General Data Protection Regulation.
  *
@@ -18,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @author   Krokedil
  */
 class KP_GDPR {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Class constructor.
 	 */

@@ -29,6 +29,16 @@
         </properties>
     </rule>
 
+    <!-- Require the "klarna" prefix, the same one the wordpress.org Plugin Check expects, and allow the Krokedil namespace -->
+    <rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+        <properties>
+            <property name="prefixes" type="array">
+                <element value="klarna" />
+                <element value="Krokedil" />
+            </property>
+        </properties>
+    </rule>
+
     <!-- Make the WooCommerce capabilities known to the capability sniff, which only knows the WordPress core ones -->
     <rule ref="WordPress.WP.Capabilities">
         <properties>

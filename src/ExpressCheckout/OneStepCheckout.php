@@ -400,6 +400,7 @@ class OneStepCheckout {
 	 * @return string
 	 */
 	private static function get_default_redirect_url( $order, $kec_unique_id ) {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the fallback redirect URL used when the order redirect URL is not set in time.
 		 *
@@ -408,6 +409,7 @@ class OneStepCheckout {
 		 * @param string    $kec_unique_id         The KEC unique ID.
 		 */
 		return apply_filters( 'kec_one_step_default_redirect_url', $order->get_checkout_order_received_url(), $order, $kec_unique_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -416,12 +418,14 @@ class OneStepCheckout {
 	 * @return int
 	 */
 	private static function get_wait_max_attempts() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the maximum number of attempts to wait for the order redirect URL to be set.
 		 *
 		 * @param int $max_attempts The maximum number of polling attempts. Default 20.
 		 */
 		$max_attempts = apply_filters( 'kec_one_step_redirect_wait_max_attempts', 20 );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		return intval( $max_attempts );
 	}
@@ -432,12 +436,14 @@ class OneStepCheckout {
 	 * @return int
 	 */
 	private static function get_wait_interval() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the wait time, in microseconds, between attempts to read the order redirect URL.
 		 *
 		 * @param int $sleep_time The wait time between attempts, in microseconds. Default 500000.
 		 */
 		$sleep_time = apply_filters( 'kec_one_step_redirect_wait_sleep_time_mu', 5 * 100000 );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		return intval( intval( $sleep_time ) / 1000 );
 	}
@@ -663,7 +669,9 @@ class OneStepCheckout {
 		$sku       = $product->get_sku();
 		$reference = ! empty( $sku ) ? $sku : $product->get_id();
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		return (string) apply_filters( 'kp_cart_line_item_sku', $reference, $cart_item );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

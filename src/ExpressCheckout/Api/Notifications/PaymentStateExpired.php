@@ -46,6 +46,7 @@ class PaymentStateExpired extends Handler {
 
 		Logger::log( 'Order cancelled, the payment request expired', array(), $order );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers when a Klarna Express Checkout order is cancelled due to an expired payment request.
 		 *
@@ -56,6 +57,7 @@ class PaymentStateExpired extends Handler {
 		 * @param array     $payload                The payload data from Klarna.
 		 */
 		do_action( 'kec_cancel_order', $order, $interoperability_token, array(), $payload['state'], $payload );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		return null;
 	}

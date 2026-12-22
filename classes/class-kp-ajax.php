@@ -12,10 +12,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! class_exists( 'KP_AJAX' ) ) {
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Klarna Payments AJAX class
 	 */
 	class KP_AJAX extends WC_AJAX {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 		/**
 		 * The most characters of a single frontend message that are logged. Longer messages are truncated.
 		 */
@@ -176,6 +178,7 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 				$order->add_order_note( __( 'Authorization rejected by Klarna.', 'klarna-payments-for-woocommerce' ) );
 			}
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Triggers after an order note has been added when the Klarna authorization modal is closed or rejected.
 			 *
@@ -184,6 +187,7 @@ if ( ! class_exists( 'KP_AJAX' ) ) {
 			 * @param bool     $show_form Whether the checkout form should be shown again to the customer.
 			 */
 			do_action( 'kp_modal_closed', $order, $show_form );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			wp_send_json_success();
 		}
 

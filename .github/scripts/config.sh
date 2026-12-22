@@ -10,6 +10,7 @@
 PLUGIN_FILE="klarna-payments-for-woocommerce.php" # Main plugin file (e.g., "my-gateway.php")
 README_FILE="readme.txt"                          # WordPress readme file
 CHANGELOG_FILE="changelog.txt"                    # Standalone changelog file (optional, leave empty if not used)
+README_CHANGELOG_URL="https://github.com/krokedil/klarna-payments-for-woocommerce/blob/master/changelog.txt" # Link to the full changelog, added to the readme (optional, leave empty for no link)
 CHANGELOG_DIR=".changelogs"                       # Directory for changelog entries
 KERNL_VERSION_FILE="kernl.version"                # Kernl version file (optional, leave empty if not used)
 KERNL_CHANGELOG_FILE="changelog.json"             # Kernl changelog file (optional, leave empty if not used)

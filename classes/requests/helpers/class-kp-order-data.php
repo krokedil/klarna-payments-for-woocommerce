@@ -10,10 +10,12 @@ defined( 'ABSPATH' ) || exit;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\Cart\Cart;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\Order\Order;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Helper class to generate a Klarna payments request body for a order/session request.
  */
 class KP_Order_Data {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * The WooCommerce order id is used to calculate the order data. If null the cart will be used instead.
 	 *
@@ -218,7 +220,7 @@ class KP_Order_Data {
 			'total_tax_amount'   => (int) round( (float) ( $this->separate_sales_tax ? 0 : $order_line->get_total_tax_amount() ), 0 ),
 			'product_url'        => $order_line->get_product_url(),
 			'image_url'          => $this->maybe_allow_order_line_url( $order_line->get_image_url() ),
-			'product_identifier' => apply_filters( $product_identifier_filter, array(), $order_line ),
+			'product_identifier' => apply_filters( $product_identifier_filter, array(), $order_line ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Filter name from the prefixed order line helper.
 			'reference'          => $order_line->get_sku(),
 			'shipping_reference' => $shipping_reference,
 		);
@@ -235,6 +237,7 @@ class KP_Order_Data {
 	public function get_klarna_shipping_line_object_interoperability( $shipping_line ) {
 		$customer_data = $this->order_data->customer;
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to strip spaces from the postcode sent to Klarna.
 		 *
@@ -242,6 +245,7 @@ class KP_Order_Data {
 		 * @param bool $strip Whether to remove postcode spaces. Default false.
 		 */
 		$strip_postcode_spaces = apply_filters( 'wc_kp_remove_postcode_spaces', false );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		$recipient = array(
 			'given_name'  => $customer_data->get_shipping_first_name() ?? '',
@@ -295,12 +299,12 @@ class KP_Order_Data {
 
 		$klarna_item = array(
 			'image_url'             => $this->maybe_allow_order_line_url( $order_line->get_image_url() ),
-			'merchant_data'         => apply_filters( $merchant_data_filter, array(), $order_line ),
+			'merchant_data'         => apply_filters( $merchant_data_filter, array(), $order_line ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Filter name from the prefixed order line helper.
 			'name'                  => $order_line->get_name(),
-			'product_identifiers'   => apply_filters( $product_identifiers_filter, array(), $order_line ),
+			'product_identifiers'   => apply_filters( $product_identifiers_filter, array(), $order_line ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Filter name from the prefixed order line helper.
 			'product_url'           => $order_line->get_product_url(),
 			'quantity'              => $order_line->get_quantity(),
-			'quantity_unit'         => apply_filters( $quantity_unit_filter, 'pcs', $order_line ),
+			'quantity_unit'         => apply_filters( $quantity_unit_filter, 'pcs', $order_line ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Filter name from the prefixed order line helper.
 			'reference'             => $order_line->get_sku(),
 			'tax_rate'              => (int) round( (float) ( $this->separate_sales_tax ? 0 : $order_line->get_tax_rate() ), 0 ),
 			'total_amount'          => (int) round( (float) ( $this->separate_sales_tax ? $order_line->get_total_amount() : $order_line->get_total_amount() + $order_line->get_total_tax_amount() ), 0 ),
@@ -308,7 +312,7 @@ class KP_Order_Data {
 			'total_tax_amount'      => (int) round( (float) ( $this->separate_sales_tax ? 0 : $order_line->get_total_tax_amount() ), 0 ),
 			'type'                  => $type,
 			'unit_price'            => (int) round( (float) ( $this->separate_sales_tax ? $order_line->get_subtotal_unit_price() : $order_line->get_subtotal_unit_price() + $order_line->get_subtotal_unit_tax_amount() ), 0 ),
-			'subscription'          => apply_filters( $subscription_filter, array(), $order_line ),
+			'subscription'          => apply_filters( $subscription_filter, array(), $order_line ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Filter name from the prefixed order line helper.
 		);
 
 		if ( isset( $order_line->product ) ) {
@@ -336,6 +340,7 @@ class KP_Order_Data {
 			$customer_type = $this->customer_type;
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to strip spaces from the postcode sent to Klarna.
 		 *
@@ -343,7 +348,8 @@ class KP_Order_Data {
 		 * @param bool $strip Whether to remove postcode spaces. Default false.
 		 */
 		$strip_postcode_spaces = apply_filters( 'wc_kp_remove_postcode_spaces', false );
-		$customer_data         = $this->order_data->customer;
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$customer_data = $this->order_data->customer;
 
 		$billing = array(
 			'given_name'      => $customer_data->get_billing_first_name() ?? '',

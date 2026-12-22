@@ -36,10 +36,12 @@ class Shortcode {
 			// The shortcode can be rendered outside the post content (page builders, headers, templates), so enqueue the script on render.
 			$this->onsite_messaging->enqueue_scripts( true );
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Triggers when the Klarna on-site messaging shortcode is rendered on the frontend.
 			 */
 			do_action( 'osm_shortcode_added' );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			$atts = shortcode_atts(
 				array(
 					'data-key'             => 'homepage-promotion-wide',

@@ -10,10 +10,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! class_exists( 'KP_Email' ) ) {
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * The class for email handling for KP.
 	 */
 	class KP_Email {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 		/**
 		 * Class constructor.
 		 */

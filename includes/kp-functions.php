@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Legacy public names, kept for backwards compatibility.
+
 use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WooCommerce\OrderUtility;
 use Automattic\WooCommerce\Utilities\OrderUtil;
@@ -52,6 +54,7 @@ function get_klarna_customer( $customer_type ) {
 		$customer['klarna_access_token'] = $access_token;
 	}
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Filters the Klarna customer object added to the request arguments.
 	 *
@@ -60,6 +63,7 @@ function get_klarna_customer( $customer_type ) {
 	 * @param string $customer_type The customer type from the settings.
 	 */
 	return apply_filters( 'kp_get_customer_type', $customer, $customer_type );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 }
 
 /**
@@ -74,6 +78,7 @@ function kp_get_klarna_country( $order = false ) {
 
 		// If the billing_country field is unset, $country will be empty.
 		if ( ! empty( $country ) ) {
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the country code used to determine the Klarna market for the customer.
 			 *
@@ -81,6 +86,7 @@ function kp_get_klarna_country( $order = false ) {
 			 * @param string $country The two-letter country code.
 			 */
 			return apply_filters( 'wc_klarna_payments_country', $country );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		}
 	}
 
@@ -88,6 +94,7 @@ function kp_get_klarna_country( $order = false ) {
 	if ( method_exists( 'WC_Customer', 'get_billing_country' ) && ! empty( WC()->customer ) ) {
 		$country = WC()->customer->get_billing_country();
 		if ( ! empty( $country ) ) {
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Filters the country code used to determine the Klarna market for the customer.
 			 *
@@ -95,6 +102,7 @@ function kp_get_klarna_country( $order = false ) {
 			 * @param string $country The two-letter country code.
 			 */
 			return apply_filters( 'wc_klarna_payments_country', $country );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		}
 	}
 
@@ -102,6 +110,7 @@ function kp_get_klarna_country( $order = false ) {
 	$base_location = wc_get_base_location();
 	$country       = $base_location['country'];
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Filters the country code used to determine the Klarna market for the customer.
 	 *
@@ -109,6 +118,7 @@ function kp_get_klarna_country( $order = false ) {
 	 * @param string $country The two-letter country code.
 	 */
 	return apply_filters( 'wc_klarna_payments_country', $country );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 }
 
 /**
@@ -223,6 +233,7 @@ function kp_process_accepted( $order, $decoded ) {
 	$order->payment_complete( $decoded['order_id'] );
 	$order->add_order_note( 'Payment via Klarna Payments, order ID: ' . $decoded['order_id'] );
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Triggers after an accepted Klarna Payments order has been completed and its meta data stored.
 	 *
@@ -231,7 +242,9 @@ function kp_process_accepted( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_payments_accepted', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Alias of wc_klarna_payments_accepted. Fires at the same time with the same arguments for cross-plugin compatibility.
 	 *
@@ -240,6 +253,7 @@ function kp_process_accepted( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_accepted', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 	return array(
 		'result'   => 'success',
@@ -261,6 +275,7 @@ function kp_process_pending( $order, $decoded ) {
 	$order->update_status( 'on-hold', 'Klarna order is under review, order ID: ' . $decoded['order_id'] );
 	kp_save_order_meta_data( $order, $decoded );
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Triggers after a pending Klarna Payments order has been set to on-hold for review.
 	 *
@@ -269,7 +284,9 @@ function kp_process_pending( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_payments_pending', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Alias of wc_klarna_payments_pending. Fires at the same time with the same arguments for cross-plugin compatibility.
 	 *
@@ -278,6 +295,7 @@ function kp_process_pending( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_pending', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 	return array(
 		'result'   => 'success',
@@ -295,6 +313,7 @@ function kp_process_pending( $order, $decoded ) {
  */
 function kp_process_rejected( $order, $decoded ) {
 	$order_id = $order->get_id();
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Filters the WooCommerce order status applied to a rejected Klarna Payments order.
 	*
@@ -302,8 +321,10 @@ function kp_process_rejected( $order, $decoded ) {
 	* @param string $status The order status to set. Default 'failed'.
 	*/
 	$status = apply_filters( 'kp_order_rejected_status', 'failed' );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	$order->update_status( $status, 'Klarna order was rejected.' );
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Triggers after a rejected Klarna Payments order has had its status updated.
 	 *
@@ -312,7 +333,9 @@ function kp_process_rejected( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_payments_rejected', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Alias of wc_klarna_payments_rejected. Fires at the same time with the same arguments for cross-plugin compatibility.
 	 *
@@ -321,6 +344,7 @@ function kp_process_rejected( $order, $decoded ) {
 	 * @param array $decoded The decoded Klarna order data.
 	 */
 	do_action( 'wc_klarna_rejected', $order_id, $decoded );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 	return array(
 		'result'   => 'failure',
@@ -345,6 +369,7 @@ function kp_get_locale() {
 			break;
 	}
 
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 	/**
 	 * Filters the locale string sent to Klarna, formatted to match the Klarna API.
 	 *
@@ -352,6 +377,7 @@ function kp_get_locale() {
 	 * @param string $locale The formatted locale, for example 'en-GB'.
 	 */
 	return apply_filters( 'kp_locale', substr( str_replace( '_', '-', $locale ), 0, 5 ) );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 }
 
 /**
@@ -770,3 +796,5 @@ function klarna_get_customer_type( $customer_type ) {
 	 */
 	return apply_filters( 'klarna_get_customer_type', $customer_type );
 }
+
+// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound

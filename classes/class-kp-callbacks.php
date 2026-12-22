@@ -9,10 +9,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Class for handling callbacks.
  */
 class KP_Callbacks {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * The query parameter that carries the per-session secret in the authorization callback URL.
 	 */
@@ -87,6 +89,7 @@ class KP_Callbacks {
 			return 429;
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters how long, in seconds, further authorization callbacks for a Klarna session are throttled for.
 		 *
@@ -94,6 +97,7 @@ class KP_Callbacks {
 		 * @param string $session_id The Klarna session the callback refers to.
 		 */
 		$rate_limit_window = apply_filters( 'kp_authorization_callback_rate_limit', 120, $session_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		// Set straight after the check it belongs to: work in between widens the window for two
 		// callbacks that arrive at once to both reach the queue.

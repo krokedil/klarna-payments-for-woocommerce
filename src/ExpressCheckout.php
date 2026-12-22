@@ -234,10 +234,12 @@ class ExpressCheckout {
 			return;
 		}
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filter the compatible blocks for Klarna Express Checkout.
 		 */
 		$compatible_blocks = apply_filters( 'kec_compatible_blocks', array( 'cart', 'mini-cart' ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		foreach ( $compatible_blocks as $block_name ) {
 			add_action(
 				"woocommerce_blocks_{$block_name}_block_registration",

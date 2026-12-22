@@ -15,10 +15,12 @@ use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 use Krokedil\Klarna\ExpressCheckout\KECOneStepIntegration;
 use KrokedilKlarnaPaymentsDeps\Krokedil\SettingsPage\SettingsPage;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * WC_Payment_Gateway class.
  */
 class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Allowed currencies
 	 *
@@ -71,6 +73,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		/* translators: [merchant-facing]. */
 		$this->method_description = __( 'Supercharge your business with one single plugin for increased sales and enhanced shopping experiences.', 'klarna-payments-for-woocommerce' );
 		$this->has_fields         = 'redirect' !== $this->get_option( 'checkout_flow', 'popout' );
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the features supported by the Klarna Payments gateway.
 		 *
@@ -96,6 +99,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 				'upsell',
 			)
 		); // Make this filterable.
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		$base_location      = wc_get_base_location();
 		$this->shop_country = $base_location['country'];
@@ -174,7 +178,9 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		} else {
 			$icon_html = '<img src="' . WC_KLARNA_PAYMENTS_PLUGIN_URL . '/assets/img/klarna-logo.svg" alt="Klarna" style="max-width:39px;"/>';
 		}
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
 		return apply_filters( 'woocommerce_gateway_icon', $icon_html, $this->id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -188,7 +194,9 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		if ( ! empty( $order_id ) ) {
 			$order = wc_get_order( $order_id );
 			if ( ! empty( $order ) && $this->id === $order->get_payment_method() ) {
+				// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
 				return apply_filters( 'woocommerce_gateway_title', $order->get_payment_method_title(), $this->id );
+				// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			}
 		}
 
@@ -547,12 +555,14 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 	 * @hook woocommerce_api_wc_gateway_klarna_payments
 	 */
 	public function notification_listener() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers on the Klarna notification endpoint, allowing the Klarna Order Management plugin to process pending orders.
 		 *
 		 * @link https://docs.krokedil.com/klarna-for-woocommerce/customization/hooks-action-filter/#when-klarna-sends-a-push-notification
 		 */
 		do_action( 'wc_klarna_notification_listener' );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -566,6 +576,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 	 * @return bool
 	 */
 	public function process_refund( $order_id, $amount = null, $reason = '' ) {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the result of a Klarna Payments refund, allowing the Klarna Order Management plugin to process it.
 		 *
@@ -576,6 +587,7 @@ class WC_Gateway_Klarna_Payments extends WC_Payment_Gateway {
 		 * @param string   $reason The reason for the refund.
 		 */
 		return apply_filters( 'wc_klarna_payments_process_refund', false, $order_id, $amount, $reason );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 

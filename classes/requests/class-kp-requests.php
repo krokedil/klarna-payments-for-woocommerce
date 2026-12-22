@@ -13,10 +13,12 @@ use Krokedil\Klarna\Logging\LogMasking;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WpApi\KeyMasker;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WpApi\Request;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Base class for all request classes.
  */
 abstract class KP_Requests extends Request {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * The Klarna merchant Id, or MID. Used for calculating the request auth.
 	 *
@@ -266,11 +268,13 @@ abstract class KP_Requests extends Request {
 		$plugin_user_agent_name = $this->config['plugin_user_agent_name'];
 		$plugin_version         = $this->config['plugin_version'];
 		$php_version            = phpversion();
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		return apply_filters(
 			'http_headers_useragent',
 			"WordPress/{$wp_version}; {$wp_url} - WooCommerce: {$wc_version} - {$plugin_user_agent_name}: {$plugin_version} - PHP Version: {$php_version} - Krokedil",
 			$this->get_request_url()
 		);
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * KP_Session class.
  *
@@ -16,6 +17,7 @@ use Krokedil\Klarna\Utilities\ApiCredentialsUtility;
  * Used to ensure that the Klarna session is updated only when needed and to prevent multiple requests from being run.
  */
 class KP_Session {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Saved version of the Klarna order. To prevent multiple requests from being run when its not needed.
 	 *

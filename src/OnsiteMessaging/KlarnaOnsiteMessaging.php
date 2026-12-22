@@ -12,7 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Legacy public name, kept for backwards compatibility.
 define( 'KOSM_VERSION', '2.1.3' );
+// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
 
 /**
  * The orchestrator class.
@@ -145,12 +147,14 @@ class KlarnaOnsiteMessaging {
 	public function add_data_attributes( $attributes ) {
 		$settings    = get_option( 'woocommerce_klarna_payments_settings', array() );
 		$environment = isset( $settings['testmode'] ) && 'yes' === $settings['testmode'] ? 'playground' : 'production';
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the Klarna client ID used for the on-site messaging placements.
 		 *
 		 * @param string $data_client_id The Klarna data client ID.
 		 */
 		$data_client_id = apply_filters( 'kosm_data_client_id', $this->settings->get( 'data_client_id' ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		$attributes['data-environment'] = $environment;
 		$attributes['data-client-id']   = $data_client_id;
@@ -174,12 +178,14 @@ class KlarnaOnsiteMessaging {
 
 		$has_shortcode = false;
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether to enqueue the on-site messaging scripts on all pages, rather than only on product, cart and shortcode pages.
 		 *
 		 * @param bool $show_everywhere Whether to enqueue the scripts on all pages. Default false.
 		 */
 		$show_everywhere = apply_filters( 'kosm_show_everywhere', $show_everywhere );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		if ( ! $show_everywhere ) {
 			$has_shortcode = ( ! empty( $post ) && has_shortcode( $post->post_content, 'onsite_messaging' ) );
 			if ( ! ( $has_shortcode || is_product() || is_cart() ) ) {
@@ -196,6 +202,7 @@ class KlarnaOnsiteMessaging {
 				$region = 'oc-library';
 			}
 		}
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the Klarna library region used to load the on-site messaging script.
 		 *
@@ -208,6 +215,7 @@ class KlarnaOnsiteMessaging {
 		 * @param string $client_id The Klarna data client ID.
 		 */
 		$client_id = apply_filters( 'kosm_data_client_id', $this->settings->get( 'data_client_id' ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( empty( $client_id ) ) {
 			return;

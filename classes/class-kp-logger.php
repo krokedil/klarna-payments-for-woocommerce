@@ -13,10 +13,12 @@ use Krokedil\Klarna\Logging\LogMasking;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WpApi\KeyMasker;
 use KrokedilKlarnaPaymentsDeps\Krokedil\WpApi\Masking;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- Legacy public name, kept for backwards compatibility.
 /**
  * Logger class.
  */
 class KP_Logger {
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound
 	/**
 	 * Log message string
 	 *

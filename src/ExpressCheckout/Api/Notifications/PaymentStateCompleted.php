@@ -96,6 +96,7 @@ class PaymentStateCompleted extends Handler {
 				__( 'Klarna Express Checkout: the customer completed the payment, but no active payment provider integration could update this order automatically. If the order stays pending, verify the payment in your Klarna or payment provider portal before processing it.', 'klarna-payments-for-woocommerce' )
 			);
 
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 			/**
 			 * Triggers when a completed Klarna Express Checkout payment notification is processed and no acquiring partner integration handles it.
 			 *
@@ -106,6 +107,7 @@ class PaymentStateCompleted extends Handler {
 			 * @param array     $payload                The payload data from Klarna.
 			 */
 			do_action( 'kec_process_order', $order, $interoperability_token, $interoperability_data, $payload['state'], $payload );
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		}
 
 		$order->update_meta_data( '_kec_redirect_url', $redirect_url );
@@ -140,6 +142,7 @@ class PaymentStateCompleted extends Handler {
 		// Without an amount from Klarna, nothing proves what the customer approved, so the order is held.
 		$matches = null !== $authorized_amount && $authorized_amount === $order_amount && strtoupper( $authorized_currency ) === strtoupper( $order_currency );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters whether the order total matches the amount Klarna authorized for a completed Klarna Express Checkout payment.
 		 *
@@ -148,6 +151,7 @@ class PaymentStateCompleted extends Handler {
 		 * @param array     $payload The payload data from Klarna.
 		 */
 		if ( apply_filters( 'kec_order_amount_matches', $matches, $order, $payload ) ) {
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			return true;
 		}
 

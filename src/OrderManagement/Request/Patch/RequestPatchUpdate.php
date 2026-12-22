@@ -47,6 +47,7 @@ class RequestPatchUpdate extends RequestPatch {
 			'order_amount'     => $kp_order_data->order_data->get_total(),
 			'order_tax_amount' => $kp_order_data->order_data->get_total_tax(),
 		);
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the request body sent to Klarna when updating an order's authorization.
 		 *
@@ -55,5 +56,6 @@ class RequestPatchUpdate extends RequestPatch {
 		 * @param int   $order_id The WooCommerce order ID.
 		 */
 		return apply_filters( 'kom_order_update_args', $data, $this->order_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 }

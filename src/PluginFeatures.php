@@ -113,6 +113,7 @@ class PluginFeatures {
 		$this->features                = $features;
 		$this->credential_capabilities = get_option( 'kp_credential_capabilities', array() );
 
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Triggers after the features class has been initialized and can be used.
 		 *
@@ -120,6 +121,7 @@ class PluginFeatures {
 		 * @param array $features The features and their availability.
 		 */
 		do_action( 'kp_plugin_features_initialized', $features );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -137,6 +139,7 @@ class PluginFeatures {
 	 * @return array The capabilities. See the $credential_capabilities property for the shape.
 	 */
 	public function get_credential_capabilities() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the cross border capabilities of the configured Klarna credentials.
 		 *
@@ -145,6 +148,7 @@ class PluginFeatures {
 		 * @param array $capabilities The capabilities for each credential set.
 		 */
 		return apply_filters( 'kp_credential_capabilities', $this->credential_capabilities );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**

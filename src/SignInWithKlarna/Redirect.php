@@ -58,6 +58,7 @@ class Redirect {
 		$body     = wp_remote_retrieve_body( $response );
 
 		$page = null;
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the URL the customer is redirected to after the Klarna sign-in callback.
 		 *
@@ -65,6 +66,7 @@ class Redirect {
 		 * @param string|null $page         The page context. Null in the redirect callback.
 		 */
 		$redirect_url = apply_filters( 'siwk_redirect_url', get_permalink( wc_get_page_id( 'shop' ) ), $page );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		if ( empty( $body ) ) {
 			wp_safe_redirect( $redirect_url );
 		} else {
@@ -98,11 +100,13 @@ class Redirect {
 	 */
 	public static function get_callback_url() {
 		// Since Woo requires pretty permalinks, we can assume it is always set, therefore, don't have to fallback to the "rest_route" parameter.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public name, kept for backwards compatibility.
 		/**
 		 * Filters the callback URL registered with Klarna for the Sign in with Klarna redirect flow.
 		 *
 		 * @param string $callback_url The callback URL.
 		 */
 		return apply_filters( 'siwk_callback_url', home_url( self::REDIRECT_CALLBACK_ENDPOINT ) );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 }

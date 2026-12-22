@@ -9,28 +9,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$kp_live_countries = array();
-$kp_test_countries = array();
+$klarna_live_countries = array();
+$klarna_test_countries = array();
 
-foreach ( get_option( 'woocommerce_klarna_payments_settings', array() ) as $kp_key => $kp_value ) {
-	if ( '' === $kp_value ) {
+foreach ( get_option( 'woocommerce_klarna_payments_settings', array() ) as $klarna_key => $klarna_value ) {
+	if ( '' === $klarna_value ) {
 		continue;
 	}
 
-	if ( preg_match( '/test_merchant_id/i', $kp_key ) ) {
-		$kp_test_countries[] = strtoupper( substr( $kp_key, -2 ) );
-	} elseif ( preg_match( '/merchant_id/i', $kp_key ) ) {
-		$kp_live_countries[] = strtoupper( substr( $kp_key, -2 ) );
+	if ( preg_match( '/test_merchant_id/i', $klarna_key ) ) {
+		$klarna_test_countries[] = strtoupper( substr( $klarna_key, -2 ) );
+	} elseif ( preg_match( '/merchant_id/i', $klarna_key ) ) {
+		$klarna_live_countries[] = strtoupper( substr( $klarna_key, -2 ) );
 	}
 }
 
 /* translators: [merchant-facing]. */
-$kp_no_countries = __( 'No countries configured', 'klarna-payments-for-woocommerce' );
-$kp_rows         = array(
+$klarna_no_countries = __( 'No countries configured', 'klarna-payments-for-woocommerce' );
+$klarna_rows         = array(
 	/* translators: [merchant-facing]. */
-	__( 'Production countries', 'klarna-payments-for-woocommerce' ) => empty( $kp_live_countries ) ? $kp_no_countries : implode( ' ', $kp_live_countries ),
+	__( 'Production countries', 'klarna-payments-for-woocommerce' ) => empty( $klarna_live_countries ) ? $klarna_no_countries : implode( ' ', $klarna_live_countries ),
 	/* translators: [merchant-facing]. */
-	__( 'Test countries', 'klarna-payments-for-woocommerce' )       => empty( $kp_test_countries ) ? $kp_no_countries : implode( ' ', $kp_test_countries ),
+	__( 'Test countries', 'klarna-payments-for-woocommerce' )       => empty( $klarna_test_countries ) ? $klarna_no_countries : implode( ' ', $klarna_test_countries ),
 );
 ?>
 <table class="wc_status_table widefat" cellspacing="0">
@@ -43,11 +43,11 @@ $kp_rows         = array(
 		</tr>
 	</thead>
 	<tbody>
-		<?php foreach ( $kp_rows as $kp_label => $kp_countries ) : ?>
+		<?php foreach ( $klarna_rows as $klarna_label => $klarna_countries ) : ?>
 			<tr>
-				<td data-export-label="<?php echo esc_attr( $kp_label ); ?>"><?php echo esc_html( $kp_label ); ?>:</td>
+				<td data-export-label="<?php echo esc_attr( $klarna_label ); ?>"><?php echo esc_html( $klarna_label ); ?>:</td>
 				<td class="help"></td>
-				<td><?php echo esc_html( $kp_countries ); ?></td>
+				<td><?php echo esc_html( $klarna_countries ); ?></td>
 			</tr>
 		<?php endforeach; ?>
 	</tbody>
