@@ -1,0 +1,4 @@
+Type: Tweak
+Needs Documentation: no
+
+The Sign in with Klarna callback page is now read directly from disk instead of through an HTTP request to the store itself, so it no longer depends on the server being able to reach its own URL.
