@@ -75,7 +75,7 @@ For help setting up and configuring Klarna Payments for WooCommerce please refer
 * Fix           - Fixed capture, cancel, update and refund failing with "Klarna Payments credentials are missing" when "Combine EU credentials" is enabled. This affected orders and subscription renewals from purchases made before the setting was enabled.
 * Fix           - Fixed Klarna Express Checkout orders being left unpaid with "Klarna payment was not approved." when the customer chose to create an account on the checkout page.
 
-[See changelog for all versions](https://plugins.svn.wordpress.org/klarna-payments-for-woocommerce/trunk/changelog.txt).
+[See changelog for all versions](https://github.com/krokedil/klarna-payments-for-woocommerce/blob/master/changelog.txt).
 
 == Upgrade Notice ==
 
