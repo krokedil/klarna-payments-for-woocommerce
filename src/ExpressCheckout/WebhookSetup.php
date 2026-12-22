@@ -332,11 +332,19 @@ class WebhookSetup {
 	private static function store_notices( $type, $notices ) {
 		$user_id = get_current_user_id();
 
-		if ( empty( $notices ) || empty( $user_id ) ) {
+		if ( empty( $user_id ) ) {
 			return;
 		}
 
-		set_transient( self::NOTICES_TRANSIENT_PREFIX . "{$type}_{$user_id}", array_values( $notices ), self::NOTICES_TTL );
+		$key = self::NOTICES_TRANSIENT_PREFIX . "{$type}_{$user_id}";
+
+		// Clear what an earlier action left unshown, so the page only reports the last action.
+		if ( empty( $notices ) ) {
+			delete_transient( $key );
+			return;
+		}
+
+		set_transient( $key, array_values( $notices ), self::NOTICES_TTL );
 	}
 
 	/**

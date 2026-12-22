@@ -70,6 +70,18 @@ class KecWebhookNoticesTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * A notice an earlier action left unshown, say in a tab that was closed,
+	 * is not shown alongside the next action's.
+	 */
+	public function test_only_the_last_action_is_reported(): void {
+		$this->runWebhookAction( WebhookSetup::DELETE_WEBHOOK_ACTION );
+		$this->runWebhookAction( WebhookSetup::SIMULATE_WEBHOOK_ACTION );
+
+		$this->assertSame( '', $this->renderNotices( 'messages' ), 'The earlier action\'s message was shown.' );
+		$this->assertStringContainsString( 'No webhook is registered, so no test webhook could be sent.', $this->renderNotices( 'errors' ) );
+	}
+
+	/**
 	 * A link carrying its own notice text, the way the settings page used to be
 	 * told what to show, shows nothing.
 	 */
